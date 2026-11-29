@@ -435,6 +435,9 @@ model Batch {
   closureAverageWeightKg   Decimal?    @db.Decimal(6, 3)
   closureWeightSampleCount Int?
   notes                    String?
+  // Layers egg cost: planned sell age (null = 80 weeks) and expected spent hen money.
+  plannedSellAgeWeeks      Int?
+  expectedSpentBirdValue   Decimal?    @db.Decimal(14, 2)
 
   // Removed currentChicks - will be computed from mortalities
   // Removed initialChickWeight - replaced with currentWeight
@@ -3390,6 +3393,10 @@ model HatcheryBatch {
   currentMaleParents   Int?
   currentFemaleParents Int?
   placedAt             DateTime?
+  // Chick cost: flock cost is spread from the first egg to this sell age (null = 65 weeks),
+  // minus what the spent birds are expected to sell for (null = 0).
+  plannedSellAgeWeeks    Int?
+  expectedSpentBirdValue Decimal? @db.Decimal(14, 2)
 
   placements     HatcheryBatchPlacement[]
   mortalities    HatcheryBatchMortality[]

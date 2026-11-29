@@ -38,6 +38,7 @@ import {
   deleteHatcheryBatchShareLink,
   getHatcheryBatchShareLinks,
 } from "../controller/hatcheryBatchShareController";
+import { getHatcheryChickCost, patchHatcheryCostSettings } from "../controller/hatcheryChickCostController";
 
 const router = express.Router();
 
@@ -87,6 +88,10 @@ router.delete("/:id/egg-sales/:saleId", deleteEggSale);
 router.get("/:id/parent-sales", listParentSales);
 router.post("/:id/parent-sales", addParentSale);
 router.delete("/:id/parent-sales/:saleId", deleteParentSale);
+
+// Chick cost (cost per egg / per chick for a parent batch)
+router.get("/:id/chick-cost", getHatcheryChickCost);
+router.patch("/:id/cost-settings", patchHatcheryCostSettings);
 
 // Share links (read-only report for a vet, no money)
 router.get("/:id/share-links", getHatcheryBatchShareLinks);

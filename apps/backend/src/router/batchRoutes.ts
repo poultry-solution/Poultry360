@@ -11,6 +11,7 @@ import {
   getBatchAnalytics,
   getBatchFcrHistory,
   getBatchEggCost,
+  patchBatchEggCostSettings,
   getBatchClosureSummary,
 } from "../controller/batchController";
 import {
@@ -62,6 +63,7 @@ batchRouter.get("/:id/fcr-history", getBatchFcrHistory);
 
 // Cost per egg views for a layer batch (Egg cost tab)
 batchRouter.get("/:id/egg-cost", getBatchEggCost);
+batchRouter.patch("/:id/egg-cost-settings", patchBatchEggCostSettings);
 
 // Get batch closure summary (for completed batches)
 batchRouter.get("/:id/closure-summary", getBatchClosureSummary);

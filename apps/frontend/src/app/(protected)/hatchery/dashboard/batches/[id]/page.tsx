@@ -3,6 +3,8 @@
 import { HatcheryNotesTab } from "@/components/hatchery/HatcheryNotesTab";
 import { RemindMeButton } from "@/components/reminders/RemindMeButton";
 import { ShareHatcheryBatchModal } from "@/components/hatchery/ShareHatcheryBatchModal";
+import { ChickCostTab } from "@/components/hatchery/chickCost/ChickCostTab";
+import { useHatcheryChickCost } from "@/fetchers/hatchery/hatcheryChickCostQueries";
 import { useEffect, useState, useMemo } from "react";
 import { getNepalTodayAd } from "@/common/lib/nepali-date";
 import { useParams, useRouter } from "next/navigation";
@@ -87,6 +89,7 @@ type Tab =
   | "mortality"
   | "egg-production"
   | "egg-stock"
+  | "chick-cost"
   | "sales"
   | "notes";
 
@@ -96,6 +99,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "mortality", label: "Mortality" },
   { id: "egg-production", label: "Egg Production" },
   { id: "egg-stock", label: "Egg Stock" },
+  { id: "chick-cost", label: "Chick cost" },
   { id: "sales", label: "Sales" },
   { id: "notes", label: "Notes" },
 ];
@@ -109,6 +113,12 @@ function today() {
 }
 
 const ALL_CATEGORIES = "All";
+
+const fmtMoney = (value: number | null | undefined) =>
+  value == null ? "—" : `रू ${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+/** Manual cost types (saved as the category) so Chick cost can group them. */
+const MANUAL_EXPENSE_TYPES = ["Electricity", "Labour", "Medicine & vaccine", "Transport", "Repairs", "Other"] as const;
 
 /** "RAW_MATERIAL" -> "Raw Material", "manual" -> "Manual". */
 function expenseCategoryLabel(category: string) {
@@ -362,7 +372,7 @@ export default function HatcheryBatchDetailPage() {
       </div>
 
       {/* Tab Content */}
-      {activeTab === "overview" && <OverviewTab batch={batch} />}
+      {activeTab === "overview" && <OverviewTab batch={batch} onOpenChickCost={() => setActiveTab("chick-cost")} />}
       {activeTab === "expenses" && <ExpensesTab batchId={id} />}
       {activeTab === "mortality" && (
         <MortalityTab
@@ -374,6 +384,7 @@ export default function HatcheryBatchDetailPage() {
       )}
       {activeTab === "egg-production" && <EggProductionTab batchId={id} batch={batch} />}
       {activeTab === "egg-stock" && <EggStockTab batch={batch} />}
+      {activeTab === "chick-cost" && <ChickCostTab batchId={id} />}
       {activeTab === "sales" && (
         <SalesTab
           batchId={id}
@@ -442,9 +453,10 @@ export default function HatcheryBatchDetailPage() {
 
 // ─── Overview Tab ─────────────────────────────────────────────────────────────
 
-function OverviewTab({ batch }: { batch: HatcheryBatchDetail }) {
+function OverviewTab({ batch, onOpenChickCost }: { batch: HatcheryBatchDetail; onOpenChickCost: () => void }) {
+  const { data: chickCost } = useHatcheryChickCost(batch.id, batch.type === "PARENT_FLOCK");
+  const laying = chickCost && chickCost.status !== "REARING" ? chickCost : null;
   const snapshot = batch.summary?.businessSnapshot;
-  const costEngine = batch.summary?.costEngine;
 
   const currentFemale = batch.currentFemaleParents ?? 0;
   const currentMale = batch.currentMaleParents ?? 0;
@@ -531,23 +543,26 @@ function OverviewTab({ batch }: { batch: HatcheryBatchDetail }) {
       </OverviewGroup>
 
       <OverviewGroup title="Cost per chick" cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-        <OverviewTile label="Total cost" value={fmtNPR(costEngine?.totalRelevantCost ?? 0)} sub="This batch's expenses" />
-        <OverviewTile label="Chicks hatched" value={(costEngine?.producedTotal ?? 0).toLocaleString()} sub="A + B + cull" />
-        <OverviewTile label="Chicks to sell" value={(costEngine?.saleableTotal ?? 0).toLocaleString()} sub="A + B" />
         <OverviewTile
-          label="Cost per chick"
-          value={costEngine?.costPerProducedChick == null ? "—" : fmtNPR(costEngine.costPerProducedChick)}
-          sub="All chicks hatched"
+          label={laying?.closed ? "Cost per chick (final)" : "Cost per chick"}
+          value={fmtMoney(laying?.perChick.final ?? laying?.perChick.full)}
+          sub={laying?.closed ? "All costs, real sales" : "With parent birds share (estimate)"}
         />
-        <OverviewTile
-          label="Cost per saleable chick"
-          value={costEngine?.costPerSaleableChick == null ? "—" : fmtNPR(costEngine.costPerSaleableChick)}
-          sub="A + B only"
-        />
+        <OverviewTile label="Running cost per chick" value={fmtMoney(laying?.perChick.running)} sub="Without parent birds" />
+        <OverviewTile label="Chick sale price" value={fmtMoney(laying?.perChick.avgSalePrice)} sub="Average, A + B" />
+        <OverviewTile label="Cost per egg" value={fmtMoney(laying?.perEgg.final ?? laying?.perEgg.full)} sub="Every egg laid" />
+        <OverviewTile label="Chicks to sell" value={(laying?.perChick.chicks ?? 0).toLocaleString()} sub="A + B hatched" />
       </OverviewGroup>
-      {costEngine?.costPerProducedChick == null ? (
-        <p className="-mt-2 text-xs text-gray-500">Cost per chick shows after the first hatch result is saved.</p>
-      ) : null}
+      <p className="-mt-2 text-xs text-gray-500">
+        {chickCost?.status === "REARING"
+          ? "Cost per egg and per chick show after laying starts."
+          : laying && laying.perChick.full == null
+            ? "Cost per chick shows after the first hatch result is saved."
+            : "Parent birds and rearing cost is shared over the laying weeks, not put on the first chicks."}{" "}
+        <button type="button" onClick={onOpenChickCost} className="font-medium text-emerald-700 hover:underline">
+          See Chick cost
+        </button>
+      </p>
 
       {batch.notes && (
         <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
@@ -966,6 +981,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
   const [inventoryItemId, setInventoryItemId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [itemName, setItemName] = useState("");
+  const [manualType, setManualType] = useState<string>("Other");
   const [unit, setUnit] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
   const [amount, setAmount] = useState("");
@@ -1100,7 +1116,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
         await addMutation.mutateAsync({
           date,
           type: "MANUAL",
-          category: "manual",
+          category: manualType,
           itemName,
           quantity: quantity ? Number(quantity) : undefined,
           unit: unit || undefined,
@@ -1458,11 +1474,25 @@ function ExpensesTab({ batchId }: { batchId: string }) {
           </>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[180px_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-[180px_200px_minmax(0,1fr)]">
               <div>
                 <FieldLabel>Date</FieldLabel>
                 <DateInput value={date} onChange={setDate} max={today()} className="w-full" />
               </div>
+              <label className="block">
+                <FieldLabel>Type</FieldLabel>
+                <select
+                  value={manualType}
+                  onChange={(e) => setManualType(e.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  {MANUAL_EXPENSE_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="block">
                 <FieldLabel>What was it for</FieldLabel>
                 <Input placeholder="e.g. Electricity bill" value={itemName} onChange={(e) => setItemName(e.target.value)} className="h-10" />

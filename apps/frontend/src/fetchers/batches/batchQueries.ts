@@ -141,6 +141,10 @@ export type EggCostPeriod = {
   marginPerEgg: number | null;
   marginUsesBatchPrice: boolean;
   breakEvenPerTray: number | null;
+  henShare: number;
+  fullPerEgg: number | null;
+  fullBreakEvenPerTray: number | null;
+  fullMarginPerEgg: number | null;
   layingPercent: number | null;
   costPerHenDay: number | null;
   breakdown: Array<{ group: EggCostGroup; cost: number; perEgg: number | null; percent: number | null; names?: Array<{ name: string; cost: number }> }>;
@@ -158,6 +162,7 @@ export type EggCostRow = {
   salePrice: number | null;
   marginPerEgg: number | null;
   cumulativeFullPerEgg: number | null;
+  fullPerEgg: number | null;
   net: number;
 };
 type EggCostRearing = { days: number; totalCost: number; byGroup: Array<{ group: EggCostGroup; cost: number }> };
@@ -174,7 +179,27 @@ export type BatchEggCost =
       initialHens: number;
       rearing: EggCostRearing;
       periods: { whole: EggCostPeriod; current: EggCostPeriod | null; previous: EggCostPeriod | null };
-      full: { totalCost: number; totalEggs: number; fullPerEgg: number | null; finalPerEgg: number | null; fullBreakEvenPerTray: number; eggsPerHen: number | null };
+      full: {
+        totalCost: number;
+        totalEggs: number;
+        fullPerEgg: number | null;
+        allCostSoFarPerEgg: number | null;
+        finalPerEgg: number | null;
+        fullBreakEvenPerTray: number;
+        eggsPerHen: number | null;
+      };
+      flock: {
+        settings: { plannedSellAgeWeeks: number; expectedSpentBirdValue: number; isDefault: boolean };
+        plannedEndDay: string;
+        flockCost: number;
+        depreciable: number;
+        perDay: number | null;
+        perWeek: number;
+        spreadWeeks: number | null;
+        countedSoFar: number;
+        remaining: number;
+      };
+      warnings: string[];
       payback: {
         flockCost: number;
         chicks: number;
@@ -208,6 +233,17 @@ export const useGetBatchEggCost = (id: string, options?: { enabled?: boolean }) 
       return response.data.data as BatchEggCost;
     },
     enabled: (options?.enabled !== false) && !!id,
+  });
+};
+
+export const useUpdateBatchEggCostSettings = (id: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { plannedSellAgeWeeks: number | null; expectedSpentBirdValue: number | null }) => {
+      const response = await axiosInstance.patch(`/batches/${id}/egg-cost-settings`, body);
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...batchKeys.detail(id), "egg-cost"] }),
   });
 };
 

@@ -96,9 +96,24 @@ describe("Farmer layer egg cost API", () => {
     const data = res.body.data;
     expect(data.status).toBe("OK");
     expect(data.payback).toMatchObject({ flockCost: 13000, chicks: 13000, rearing: 0, recovered: 0 }); // 1,500 sales − 1,500 running
-    expect(data.full).toMatchObject({ totalCost: 14500, totalEggs: 150, fullPerEgg: 96.67 });
+    // Old way (every cost ÷ every egg) is kept only to compare; the full cost shares the hen cost over the laying days.
+    expect(data.full).toMatchObject({ totalCost: 14500, totalEggs: 150, allCostSoFarPerEgg: 96.67 });
+    expect(data.full.fullPerEgg).toBeLessThan(96.67);
+    expect(data.full.fullPerEgg).toBeGreaterThan(10); // more than running cost alone
+    expect(data.flock.settings).toEqual({ plannedSellAgeWeeks: 80, expectedSpentBirdValue: 0, isDefault: true });
     expect(data.periods.whole).toMatchObject({ eggs: 150, runningCost: 1500, runningPerEgg: 10, salePrice: 15, marginPerEgg: 5 });
     expect(data.prices.stockWorth).toBe(750); // 50 left × रू 15
+  });
+
+  it("saves the egg cost settings and checks them", async () => {
+    expect((await owner.patch(`/batches/${layerId}/egg-cost-settings`, { plannedSellAgeWeeks: 10 })).status).toBe(400);
+    expect((await other.patch(`/batches/${layerId}/egg-cost-settings`, { plannedSellAgeWeeks: 72 })).status).toBe(404);
+    expect((await owner.patch(`/batches/${broilerId}/egg-cost-settings`, { plannedSellAgeWeeks: 72 })).status).toBe(400);
+    const ok = await owner.patch(`/batches/${layerId}/egg-cost-settings`, { plannedSellAgeWeeks: 72, expectedSpentBirdValue: 5000 });
+    expect(ok.status).toBe(200);
+    const data = (await owner.get(`/batches/${layerId}/egg-cost`)).body.data;
+    expect(data.flock.settings).toEqual({ plannedSellAgeWeeks: 72, expectedSpentBirdValue: 5000, isDefault: false });
+    expect(data.flock.depreciable).toBe(8000);
   });
 
   it("refuses a broiler batch and hides other farmers' batches", async () => {

@@ -1,10 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Bird, Egg, HandCoins, Percent, Scale, Tag, TrendingUp, Wheat } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { AlertTriangle, Bird, Egg, HandCoins, Loader2, Percent, Scale, Settings2, Tag, TrendingUp, Wheat } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { Input } from "@/common/components/ui/input";
+import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { StatTile } from "@/components/dashboard/StatsCards";
-import type { BatchEggCost, EggCostPeriod } from "@/fetchers/batches/batchQueries";
+import { useUpdateBatchEggCostSettings, type BatchEggCost, type EggCostPeriod } from "@/fetchers/batches/batchQueries";
 import {
   count,
   monthLabel,
@@ -50,7 +53,8 @@ const grey = "text-gray-400";
 /** The 8 main numbers for the chosen period. */
 export function EggCostTiles({ view, period, unit }: { view: OkView; period: EggCostPeriod; unit: EggUnit }) {
   const per = unitLabel(unit);
-  const full = view.closed ? view.full.finalPerEgg : view.full.fullPerEgg;
+  const isWholeClosed = view.closed && period.from === view.periods.whole.from && period.to === view.periods.whole.to;
+  const full = isWholeClosed ? view.full.finalPerEgg : period.fullPerEgg;
   const marginClass =
     period.marginPerEgg == null ? grey : period.marginPerEgg > 0 ? "text-green-600" : period.marginPerEgg < 0 ? "text-red-600" : "";
   const feedGrams = period.feedGramsPerEgg;
@@ -68,10 +72,11 @@ export function EggCostTiles({ view, period, unit }: { view: OkView; period: Egg
         />
         <StatTile
           tile={{
-            label: view.closed ? `Final cost ${per}` : `Full cost ${per} so far`,
+            label: isWholeClosed ? `Final cost ${per}` : `Full cost ${per}`,
             icon: Scale,
             value: unitMoney(full, unit),
-            sub: view.closed ? "All costs − hen sales · whole batch" : "All costs incl. hens · whole batch",
+            valueClass: full == null ? grey : "",
+            sub: isWholeClosed ? "All costs − hen sales ÷ all eggs" : "Running cost + hen cost share",
           }}
         />
         <StatTile
@@ -137,7 +142,10 @@ export function EggCostTiles({ view, period, unit }: { view: OkView; period: Egg
             icon: Bird,
             value: period.breakEvenPerTray == null ? "—" : rupeesWhole(period.breakEvenPerTray),
             valueClass: period.breakEvenPerTray == null ? grey : "",
-            sub: `Hens paid back too: ${rupeesWhole(view.full.fullBreakEvenPerTray)}`,
+            sub:
+              period.fullBreakEvenPerTray == null
+                ? "Needs egg records"
+                : `Hens paid back too: ${rupeesWhole(isWholeClosed && view.full.finalPerEgg != null ? Math.round(view.full.finalPerEgg * EGGS_PER_TRAY) : period.fullBreakEvenPerTray)}`,
           }}
         />
       </div>
@@ -178,6 +186,19 @@ export function PaybackCard({ view }: { view: OkView }) {
         <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
           <div className={`h-full rounded-full ${p.paidBack ? "bg-green-600" : "bg-amber-500"}`} style={{ width: `${pct}%` }} />
         </div>
+        {view.flock.depreciable > 0 ? (
+          <p className="text-xs text-gray-600">
+            {view.closed ? (
+              <>Final cost spreads the flock cost over the real laying days and takes off the real hen sales.</>
+            ) : (
+              <>
+                Flock cost{view.flock.settings.expectedSpentBirdValue > 0 ? " (less expected hen sales)" : ""} is shared over{" "}
+                {view.flock.spreadWeeks} laying weeks: {rupeesWhole(view.flock.perWeek)} a week. Counted so far{" "}
+                {rupeesWhole(view.flock.countedSoFar)}, left {rupeesWhole(view.flock.remaining)}.
+              </>
+            )}
+          </p>
+        ) : null}
         <div className="flex flex-wrap justify-between gap-2 text-xs text-gray-600">
           <span>
             {p.recovered >= 0 ? (
@@ -302,7 +323,11 @@ export function FlockCard({ view, period }: { view: OkView; period: EggCostPerio
 export function HowWeCount() {
   const lines = [
     ["Running cost per egg", "Feed, medicine, labour and other costs from the first egg day ÷ eggs. Hen cost is not in it."],
-    ["Full cost per egg so far", "Every cost of this batch, hens included ÷ every egg so far. It is high at first and goes down as hens keep laying."],
+    [
+      "Full cost per egg",
+      "Running cost + a fair share of the hen cost. The hen cost (minus what you expect to get for the old hens) is shared evenly over every laying day until the sell age you set. So the first eggs do not carry the whole hen cost.",
+    ],
+    ["Final cost per egg", "When the batch is closed: every cost − money from hens sold ÷ every egg laid. This is the true number."],
     ["Flock cost", "Hens (chicks or pullets) plus every cost before the first egg day."],
     ["Hen cost payback", "Egg sales + hen sales − running costs, shared against the flock cost."],
     ["Eggs", "All egg types laid are counted, cracked ones too, because they are also sold."],
@@ -348,5 +373,82 @@ export function NoEggsCard({ view, onGoToEggs }: { view: BatchEggCost; onGoToEgg
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/** Sell age and expected hen sale money, used to share the hen cost over the laying days. */
+export function EggCostSettings({ batchId, view }: { batchId: string; view: OkView }) {
+  const settings = view.flock.settings;
+  const [open, setOpen] = useState(false);
+  const [weeks, setWeeks] = useState(String(settings.plannedSellAgeWeeks));
+  const [spent, setSpent] = useState(settings.expectedSpentBirdValue ? String(settings.expectedSpentBirdValue) : "");
+  const save = useUpdateBatchEggCostSettings(batchId);
+
+  const submit = async () => {
+    try {
+      await save.mutateAsync({
+        plannedSellAgeWeeks: weeks.trim() === "" ? null : Number(weeks),
+        expectedSpentBirdValue: spent.trim() === "" ? 0 : Number(spent),
+      });
+      toast.success("Saved");
+      setOpen(false);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Could not save. Please try again.");
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+        <p className="text-gray-700">
+          Hens sold at <b>{settings.plannedSellAgeWeeks} weeks</b>
+          {settings.isDefault ? <span className="text-gray-500"> (normal age)</span> : null} · Old hens expected{" "}
+          <b>{rupeesWhole(settings.expectedSpentBirdValue)}</b>
+          {view.closed ? <span className="text-gray-500"> · Closed: final numbers use real sales</span> : null}
+        </p>
+        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          <Settings2 className="mr-1.5 h-4 w-4" />
+          Change
+        </Button>
+      </div>
+      {view.warnings.length > 0 ? (
+        <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {view.warnings.map((w) => (
+            <p key={w} className="flex gap-1.5">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {w}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      <Modal isOpen={open} onClose={() => setOpen(false)} title="Egg cost settings">
+        <ModalContent>
+          <div className="space-y-4 text-sm">
+            <label className="block space-y-1">
+              <span className="font-medium">At what age will you sell these hens? (weeks)</span>
+              <Input type="number" inputMode="numeric" min={30} max={120} value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+              <span className="block text-xs text-gray-500">
+                Layer hens are often sold at 72–80 weeks. The hen cost and rearing cost is shared over the laying weeks until
+                this age.
+              </span>
+            </label>
+            <label className="block space-y-1">
+              <span className="font-medium">How much will the old hens sell for? (रू, all hens)</span>
+              <Input type="number" inputMode="decimal" min={0} value={spent} onChange={(e) => setSpent(e.target.value)} placeholder="0" />
+              <span className="block text-xs text-gray-500">This is taken off the hen cost. Leave 0 if you don&apos;t know.</span>
+            </label>
+          </div>
+        </ModalContent>
+        <ModalFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={save.isPending}>
+            {save.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+            Save
+          </Button>
+        </ModalFooter>
+      </Modal>
+    </>
   );
 }

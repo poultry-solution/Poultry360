@@ -24,7 +24,7 @@ import {
 } from "../services/farmerFcrService";
 import { CloseBatchFcrSchema } from "../validation/fcrSchemas";
 import { closureLeftWhere, naturalDeathWhere } from "../services/farmerAnalytics/scope";
-import { assembleEggCost, loadEggCostInput } from "../services/layerEggCostService";
+import { assembleEggCost, loadEggCostInput, parseEggCostSettings } from "../services/layerEggCostService";
 import {
   batchScopedBy,
   farmScopedBy,
@@ -1358,6 +1358,8 @@ export const getBatchEggCost = async (req: Request, res: Response): Promise<any>
         endDate: true,
         status: true,
         initialChicks: true,
+        plannedSellAgeWeeks: true,
+        expectedSpentBirdValue: true,
         farm: { select: { ownerId: true } },
       },
     });
@@ -1369,6 +1371,27 @@ export const getBatchEggCost = async (req: Request, res: Response): Promise<any>
     return res.json({ success: true, data: assembleEggCost(input) });
   } catch (error) {
     console.error("Get batch egg cost error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+// ==================== EGG COST SETTINGS (layers) ====================
+export const patchBatchEggCostSettings = async (req: Request, res: Response): Promise<any> => {
+  try {
+    const { id } = req.params;
+    const ownership =
+      req.role === UserRole.SUPER_ADMIN ? {} : { farm: { ownerId: req.userId } };
+    const batch = await prisma.batch.findFirst({ where: { id, ...ownership }, select: { id: true, batchType: true } });
+    if (!batch) return res.status(404).json({ message: "Batch not found" });
+    if (batch.batchType !== BatchType.LAYERS) {
+      return res.status(400).json({ message: "Egg cost is only for layer batches" });
+    }
+    const parsed = parseEggCostSettings(req.body ?? {});
+    if ("error" in parsed) return res.status(400).json({ message: parsed.error });
+    await prisma.batch.update({ where: { id }, data: parsed.data });
+    return res.json({ success: true, data: parsed.data });
+  } catch (error) {
+    console.error("Patch batch egg cost settings error:", error);
     return res.status(500).json({ message: "Internal server error" });
   }
 };
