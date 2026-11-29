@@ -247,6 +247,93 @@ export const useUpdateBatchEggCostSettings = (id: string) => {
   });
 };
 
+export interface BirdCostWeek {
+  week: number;
+  start: string;
+  end: string;
+  partial: boolean;
+  cost: number;
+  feedCost: number;
+  feedKg: number;
+  deaths: number;
+  birdsEnd: number;
+  avgWeightKg: number | null;
+  costSoFar: number;
+  costPerKgSoFar: number | null;
+}
+
+export interface BatchBirdCost {
+  closed: boolean;
+  startDate: string;
+  endDate: string;
+  day: number;
+  birds: { placed: number; sold: number; died: number; leftAtClose: number; alive: number; deathPercent: number };
+  kg: {
+    soldKg: number;
+    aliveKg: number | null;
+    totalKg: number | null;
+    latestWeightKg: number | null;
+    latestWeightDate: string | null;
+    weightAgeDays: number | null;
+    weightOld: boolean;
+    avgSoldWeightKg: number | null;
+  };
+  cost: {
+    total: number;
+    perKg: number | null;
+    perBird: number | null;
+    breakEvenPerKg: number | null;
+    feedCost: number;
+    feedCostPerKg: number | null;
+    feedSharePercent: number | null;
+    feedKg: number;
+    chickPrice: number | null;
+    deathLoss: number;
+    deathLossPerKg: number | null;
+  };
+  sales: {
+    birdMoney: number;
+    otherIncome: number;
+    saleRatePerKg: number | null;
+    marginPerKg: number | null;
+    profit: number;
+    profitPerKg: number | null;
+  };
+  market: {
+    ratePerKg: number | null;
+    rateDate: string | null;
+    aliveKg: number | null;
+    birdsWorth: number | null;
+    profitIfSoldToday: number | null;
+    marginPerKg: number | null;
+  } | null;
+  groups: Array<{ group: string; amount: number; percent: number; perKg: number | null; perBird: number | null; names: string[] }>;
+  weekly: BirdCostWeek[];
+  warnings: string[];
+}
+
+export const useGetBatchBirdCost = (id: string, options?: { enabled?: boolean }) => {
+  return useQuery({
+    queryKey: [...batchKeys.detail(id), "bird-cost"] as const,
+    queryFn: async () => {
+      const response = await axiosInstance.get(`/batches/${id}/bird-cost`);
+      return response.data.data as BatchBirdCost;
+    },
+    enabled: (options?.enabled !== false) && !!id,
+  });
+};
+
+export const useUpdateBatchMarketRate = (id: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { marketRatePerKg: number | null }) => {
+      const response = await axiosInstance.patch(`/batches/${id}/market-rate`, body);
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...batchKeys.detail(id), "bird-cost"] }),
+  });
+};
+
 export const useGetBatchFcrHistory = (id: string, options?: { enabled?: boolean }) => {
   return useQuery<FcrHistoryResponse>({
     queryKey: batchKeys.fcrHistory(id),

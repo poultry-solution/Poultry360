@@ -50,4 +50,6 @@ export interface CloseBatchFcrInput {
   endDate?: string;
   finalNotes?: string;
   confirmRemainingAsDead?: boolean;
+  /** Signed-in user's password, checked by the server before closing. */
+  password?: string;
 }

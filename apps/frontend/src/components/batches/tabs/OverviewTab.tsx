@@ -14,8 +14,9 @@ import {
 import { useCalendar } from "@/common/hooks/useCalendar";
 import { useAuth } from "@/common/store/store";
 import type { FcrHistoryRow } from "@/types/fcr";
-import type { BatchEggCost } from "@/fetchers/batches/batchQueries";
+import type { BatchBirdCost, BatchEggCost } from "@/fetchers/batches/batchQueries";
 import { LayerMoneyRow } from "@/components/batches/eggCost/LayerSummary";
+import { BroilerMoneyRow } from "@/components/batches/tabs/BirdCostTab";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 const fcrChartConfig = {
@@ -58,6 +59,10 @@ interface OverviewTabProps {
   eggCost?: BatchEggCost;
   eggCostLoading?: boolean;
   onOpenEggCost?: () => void;
+  /** Broiler batches show cost per kg instead of "per bird". */
+  birdCost?: BatchBirdCost;
+  birdCostLoading?: boolean;
+  onOpenBirdCost?: () => void;
   batch: any;
   analytics: any;
   fcrHistory: FcrHistoryRow[];
@@ -104,6 +109,9 @@ export function OverviewTab({
   eggCost,
   eggCostLoading,
   onOpenEggCost,
+  birdCost,
+  birdCostLoading,
+  onOpenBirdCost,
 }: OverviewTabProps) {
   const { toDisplayDate } = useCalendar();
   const fcrData = analytics?.fcrData;
@@ -129,6 +137,13 @@ export function OverviewTab({
   const latestFcrRowId = fcrRowsNewestFirst[0]?.id;
 
   const netResult = perBroilerExpenseData.netExpenses;
+  // Running broiler with a market rate + weight: the birds in the shed are worth money,
+  // so show the profit if all were sold today instead of a scary "loss so far".
+  const isBroilerRunning = batch?.batchType === "BROILER" && !isBatchClosed;
+  const shedMarket =
+    isBroilerRunning && birdCost?.market?.profitIfSoldToday != null && birdCost.market.birdsWorth != null
+      ? birdCost.market
+      : null;
   const isLoss = Math.round(netResult) > 0;
   const isGain = Math.round(netResult) < 0;
   const perBirdBase =
@@ -226,36 +241,12 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
-      {/* Batch Status Banner */}
+      {/* Closed: one small line (status and age are already in the header and tiles). */}
       {isBatchClosed && (
-        <Card className="border-green-200 bg-green-50">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                  <CheckCircle className="h-6 w-6 text-green-600" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-green-900">
-                    Batch Completed
-                  </h3>
-                  <p className="text-sm text-green-700">
-                    Closed on{" "}
-                    {batch.endDate
-                      ? <DateDisplay date={batch.endDate} format="short" />
-                      : "N/A"}
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold text-green-900">
-                  {currentAge} days
-                </div>
-                <div className="text-sm text-green-700">Total Duration</div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <p className="-mt-2 flex items-center gap-1.5 text-sm text-green-700">
+          <CheckCircle className="h-4 w-4" />
+          Closed on {batch.endDate ? <DateDisplay date={batch.endDate} format="short" /> : "N/A"} · {currentAge} days
+        </p>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -280,22 +271,59 @@ export function OverviewTab({
                 <span className="text-muted-foreground">Costs</span>
                 <span className="font-medium">{rupees(expensesTotal)}</span>
               </div>
-              <div className="flex justify-between gap-4 border-t pt-3">
-                <span className="font-medium">
-                  {isGain ? "Profit" : "Loss"}
-                  {isBatchClosed ? "" : " so far"}
-                </span>
-                <span
-                  className={`text-base font-bold ${
-                    isLoss ? "text-red-600" : isGain ? "text-green-600" : "text-gray-600"
-                  }`}
-                >
-                  {/* netExpenses is cost − sales, so flip the sign for profit/loss. */}
-                  {signedRupees(-netResult)}
-                </span>
-              </div>
+              {shedMarket ? (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">
+                      Birds in shed worth
+                      <span className="ml-1.5 text-xs text-gray-400">
+                        {shedMarket.aliveKg?.toLocaleString("en-IN", { maximumFractionDigits: 0 })} kg × रू {shedMarket.ratePerKg}
+                      </span>
+                    </span>
+                    <span className="font-medium">{rupees(shedMarket.birdsWorth ?? 0)}</span>
+                  </div>
+                  <div className="flex justify-between gap-4 border-t pt-3">
+                    <span className="font-medium">Profit if sold today</span>
+                    <span
+                      className={`text-base font-bold ${
+                        Math.round(shedMarket.profitIfSoldToday ?? 0) > 0
+                          ? "text-green-600"
+                          : Math.round(shedMarket.profitIfSoldToday ?? 0) < 0
+                            ? "text-red-600"
+                            : "text-gray-600"
+                      }`}
+                    >
+                      {signedRupees(shedMarket.profitIfSoldToday ?? 0)}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex justify-between gap-4 border-t pt-3">
+                  <span className="font-medium">
+                    {isGain ? "Profit" : "Loss"}
+                    {isBatchClosed ? "" : " so far"}
+                  </span>
+                  <span
+                    className={`text-base font-bold ${
+                      isLoss ? "text-red-600" : isGain ? "text-green-600" : "text-gray-600"
+                    }`}
+                  >
+                    {/* netExpenses is cost − sales, so flip the sign for profit/loss. */}
+                    {signedRupees(-netResult)}
+                  </span>
+                </div>
+              )}
+              {isBroilerRunning && !shedMarket && birdCost ? (
+                <button type="button" onClick={onOpenBirdCost} className="text-left text-xs text-primary underline">
+                  {birdCost.kg.latestWeightKg == null
+                    ? "Add a weight and today's market rate to see profit if sold today"
+                    : "Enter today's market rate to see profit if sold today"}
+                </button>
+              ) : null}
               {isLayers && !isBatchClosed ? (
                 <LayerMoneyRow eggCost={eggCost} loading={eggCostLoading} onOpen={onOpenEggCost} />
+              ) : batch?.batchType === "BROILER" ? (
+                <BroilerMoneyRow birdCost={birdCost} loading={birdCostLoading} onOpen={onOpenBirdCost} />
               ) : (
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">

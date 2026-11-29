@@ -10,6 +10,7 @@ interface CloseBatchFormState {
   endDate: string;
   finalNotes: string;
   confirmRemainingAsDead: boolean;
+  password: string;
 }
 
 interface BatchAnalytics {
@@ -125,6 +126,22 @@ export function CloseBatchModal({
                 )}
               </div>
             )}
+
+            <div className="space-y-1">
+              <Label htmlFor="closePassword">Your password</Label>
+              <input
+                id="closePassword"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={closeBatchForm.password}
+                onChange={onFieldUpdate}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                placeholder="Enter your login password"
+              />
+              <p className="text-xs text-gray-500">A closed batch cannot be opened again, so we ask for your password.</p>
+              {closeErrors.password && <p className="text-xs text-red-600">{closeErrors.password}</p>}
+            </div>
 
             {analytics && (
               <div className="p-3 bg-gray-50 rounded-lg">

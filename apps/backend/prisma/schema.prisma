@@ -438,6 +438,9 @@ model Batch {
   // Layers egg cost: planned sell age (null = 80 weeks) and expected spent hen money.
   plannedSellAgeWeeks      Int?
   expectedSpentBirdValue   Decimal?    @db.Decimal(14, 2)
+  // Broiler "Bird cost": today's market rate per kg live, typed by the farmer.
+  marketRatePerKg          Decimal?    @db.Decimal(10, 2)
+  marketRateDate           DateTime?
 
   // Removed currentChicks - will be computed from mortalities
   // Removed initialChickWeight - replaced with currentWeight

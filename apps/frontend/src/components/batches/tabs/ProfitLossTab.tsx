@@ -1,8 +1,9 @@
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Egg, Percent, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { Egg, Percent, Receipt, Scale, TrendingUp, Wallet } from "lucide-react";
 import { StatTile, rupees } from "@/components/dashboard/StatsCards";
-import type { BatchEggCost } from "@/fetchers/batches/batchQueries";
+import type { BatchBirdCost, BatchEggCost } from "@/fetchers/batches/batchQueries";
+import { perKgMoney } from "@/components/batches/tabs/BirdCostTab";
 import { LayerPaybackBlock } from "@/components/batches/eggCost/LayerSummary";
 
 interface ProfitLossTabProps {
@@ -30,6 +31,9 @@ interface ProfitLossTabProps {
   perBirdRevenue: number;
   /** Full expense list of the batch (not the paged Expenses tab list). */
   expenses: any[];
+  /** Broilers: cost per kg numbers (same as the Bird cost tab). */
+  birdCost?: BatchBirdCost;
+  onOpenBirdCost?: () => void;
 }
 
 /** Signed money: loss "−रू 2,94,010", profit "+रू 45", zero "रू 0". */
@@ -63,6 +67,8 @@ export function ProfitLossTab({
   isBatchClosed,
   perBirdRevenue,
   expenses,
+  birdCost,
+  onOpenBirdCost,
   isLayers: isLayersProp,
   eggCost,
   onOpenEggCost,
@@ -109,6 +115,17 @@ export function ProfitLossTab({
       .sort((a, b) => b.amount - a.amount);
   }, [expenses]);
 
+  // Broilers: a running batch still has birds in the shed, so "sales − costs" is not the result.
+  // Show profit if all were sold today (market rate × weight) and per kg numbers instead.
+  const isBroiler = batch?.batchType === "BROILER";
+  const bc = isBroiler ? birdCost : undefined;
+  const running = isBroiler && !isBatchClosed;
+  const ifToday = running ? bc?.market?.profitIfSoldToday ?? null : null;
+  const totalKg = bc?.kg.totalKg ?? null;
+  const signedPerKg = (v: number | null | undefined) => (v == null ? "—" : `${v > 0 ? "+" : ""}${perKgMoney(v)}`);
+  const colorOf = (v: number | null | undefined) =>
+    v == null || Math.round(v) === 0 ? "text-gray-900" : v > 0 ? "text-green-600" : "text-red-600";
+
   const birdSteps: Array<[string, number]> = [
     ["Started with", initialBirds],
     ["Died", perBroilerExpenseData.totalMortality],
@@ -139,15 +156,37 @@ export function ProfitLossTab({
             sub: `${count((expenses || []).length)} ${(expenses || []).length === 1 ? "entry" : "entries"}`,
           }}
         />
-        <StatTile
-          tile={{
-            label: roundedProfit < 0 ? "Loss" : "Profit",
-            icon: Wallet,
-            value: signedRupees(profit),
-            valueClass: profitClass,
-            sub: isBatchClosed ? "Final" : "So far",
-          }}
-        />
+        {running ? (
+          <StatTile
+            tile={
+              ifToday != null
+                ? {
+                    label: "Profit if sold today",
+                    icon: Wallet,
+                    value: signedRupees(ifToday),
+                    valueClass: colorOf(ifToday),
+                    sub: `At ${perKgMoney(bc?.market?.ratePerKg)}/kg · not final`,
+                  }
+                : {
+                    label: "Money so far",
+                    icon: Wallet,
+                    value: signedRupees(profit),
+                    valueClass: "text-gray-900",
+                    sub: "Birds still in shed · not final",
+                  }
+            }
+          />
+        ) : (
+          <StatTile
+            tile={{
+              label: roundedProfit < 0 ? "Loss" : "Profit",
+              icon: Wallet,
+              value: signedRupees(profit),
+              valueClass: profitClass,
+              sub: isBatchClosed ? "Final" : "So far",
+            }}
+          />
+        )}
         {isLayers ? (
           <StatTile
             tile={{
@@ -155,6 +194,16 @@ export function ProfitLossTab({
               icon: Egg,
               value: eggs ? rupees(eggs.eggSalesAmount) : "—",
               sub: eggs ? `${count(eggs.eggsSold)} eggs sold` : "",
+            }}
+          />
+        ) : running ? (
+          <StatTile
+            tile={{
+              label: "Cost per kg",
+              icon: Scale,
+              value: bc?.cost.perKg != null ? perKgMoney(bc.cost.perKg) : "—",
+              valueClass: bc?.cost.perKg != null ? "" : "text-gray-400",
+              sub: bc?.cost.perKg != null ? "So far" : "Needs a bird weight",
             }}
           />
         ) : (
@@ -195,6 +244,94 @@ export function ProfitLossTab({
             </CardContent>
           </Card>
         </div>
+      ) : isBroiler ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{running ? "If you sell all birds today" : "Per kg and per bird"}</CardTitle>
+            <CardDescription>
+              {running ? "Birds in the shed at today's market rate" : "Final result of this batch"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-2 text-sm">
+                {running && ifToday == null ? (
+                  <p className="text-muted-foreground">
+                    {bc?.kg.latestWeightKg == null ? "Add a bird weight and today's market rate" : "Enter today's market rate"} to see
+                    this.{" "}
+                    {onOpenBirdCost ? (
+                      <button type="button" className="font-medium text-primary underline" onClick={onOpenBirdCost}>
+                        Open Bird cost
+                      </button>
+                    ) : null}
+                  </p>
+                ) : (
+                  <>
+                    <div>
+                      <p className="text-muted-foreground">Profit per kg</p>
+                      <p className={`mt-1 text-3xl font-bold ${colorOf(running ? ifToday : bc?.sales.profit)}`}>
+                        {signedPerKg(
+                          running
+                            ? ifToday != null && totalKg
+                              ? ifToday / totalKg
+                              : null
+                            : bc?.sales.profitPerKg ?? null,
+                        )}
+                      </p>
+                    </div>
+                    {running ? (
+                      <div className="flex justify-between gap-4 pt-2">
+                        <span className="text-muted-foreground">Profit per bird (sold + in shed)</span>
+                        <span className={`font-medium ${colorOf(ifToday)}`}>
+                          {ifToday != null && bc && bc.birds.sold + bc.birds.alive > 0
+                            ? signedRupees(ifToday / (bc.birds.sold + bc.birds.alive))
+                            : "—"}
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex justify-between gap-4 pt-2">
+                          <span className="text-muted-foreground">Profit per bird sold</span>
+                          <span className={`font-medium ${colorOf(profit)}`}>
+                            {bc && bc.birds.sold > 0 ? signedRupees(profit / bc.birds.sold) : "—"}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-muted-foreground">Profit per bird started</span>
+                          <span className={`font-medium ${colorOf(profit)}`}>
+                            {initialBirds > 0 ? signedRupees(profit / initialBirds) : "—"}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    <div className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">Cost per kg</span>
+                      <span className="font-medium">{bc?.cost.perKg != null ? perKgMoney(bc.cost.perKg) : "—"}</span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">{running ? "Market rate today" : "Sale rate per kg"}</span>
+                      <span className="font-medium">
+                        {perKgMoney(running ? bc?.market?.ratePerKg ?? null : bc?.sales.saleRatePerKg ?? null)}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="space-y-2 text-sm">
+                {birdSteps.map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">{label}</span>
+                    <span className="font-medium">{count(value)}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between gap-4 border-t pt-2">
+                  <span className="font-medium">Left</span>
+                  <span className="font-semibold">{count(perBroilerExpenseData.remainingBroilers)}</span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       ) : (
       <Card>
         <CardHeader>
@@ -242,6 +379,19 @@ export function ProfitLossTab({
                 <span className="text-muted-foreground">Total sales</span>
                 <span className="font-medium">{rupees(salesTotal)}</span>
               </div>
+              {isBroiler ? (
+                <div className="flex justify-between gap-4 border-t pt-3">
+                  <span className="text-muted-foreground">
+                    Sale rate per kg
+                    {bc && bc.kg.soldKg > 0 ? (
+                      <span className="ml-1.5 text-xs text-gray-400">
+                        {bc.kg.soldKg.toLocaleString("en-IN", { maximumFractionDigits: 0 })} kg sold
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="font-medium">{bc?.sales.saleRatePerKg != null ? perKgMoney(bc.sales.saleRatePerKg) : "—"}</span>
+                </div>
+              ) : (
               <div className="flex justify-between gap-4 border-t pt-3">
                 <span className="text-muted-foreground">
                   Sales per {bird}
@@ -251,6 +401,7 @@ export function ProfitLossTab({
                 </span>
                 <span className="font-medium">{initialBirds > 0 ? rupees(perBirdRevenue) : "—"}</span>
               </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -274,7 +425,9 @@ export function ProfitLossTab({
                         <span className="text-muted-foreground">{row.name}</span>
                         <span className="font-medium">
                           {rupees(row.amount)}
-                          <span className="ml-1.5 text-xs font-normal text-gray-400">{share.toFixed(0)}%</span>
+                          <span className="ml-1.5 text-xs font-normal text-gray-400">
+                            {share.toFixed(0)}%{isBroiler && totalKg ? ` · ${perKgMoney(row.amount / totalKg)}/kg` : ""}
+                          </span>
                         </span>
                       </div>
                       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
@@ -288,7 +441,12 @@ export function ProfitLossTab({
                 })}
                 <div className="flex justify-between gap-4 border-t pt-3 font-semibold">
                   <span>Total costs</span>
-                  <span>{rupees(expensesTotal)}</span>
+                  <span>
+                    {rupees(expensesTotal)}
+                    {isBroiler && totalKg ? (
+                      <span className="ml-1.5 text-xs font-normal text-gray-400">{perKgMoney(expensesTotal / totalKg)}/kg</span>
+                    ) : null}
+                  </span>
                 </div>
               </div>
             )}

@@ -9,10 +9,14 @@ import type { BatchStatRow, FarmerBatchesAnalytics } from "@/fetchers/analytics/
 import { useI18n } from "@/i18n/useI18n";
 import { EmptyLine, FcrText, Section, TabLoading, count, kg, moneyClass, percent, signedRupees } from "./shared";
 
-type SortKey = "batchNumber" | "day" | "started" | "deathPercent" | "feedKg" | "fcr" | "cfcr" | "costPerBird" | "profit";
+type SortKey = "batchNumber" | "day" | "started" | "deathPercent" | "feedKg" | "fcr" | "cfcr" | "costPerBird" | "costPerKg" | "profit";
 
 export function BatchesTab({ data, loading }: { data?: FarmerBatchesAnalytics; loading: boolean }) {
   const { t } = useI18n();
+  // Running broilers with a market rate + weight: profit if all birds were sold today.
+  const shownProfit = (row: { profit: number; profitIfSoldToday?: number | null }) => row.profitIfSoldToday ?? row.profit;
+  const profitNote = (row: { profitIfSoldToday?: number | null }) =>
+    row.profitIfSoldToday != null ? t("farmer.analytics.batches.ifSoldToday") : t("farmer.analytics.batches.soFar");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "profit", desc: true });
 
   const rows = useMemo(() => {
@@ -105,6 +109,7 @@ export function BatchesTab({ data, loading }: { data?: FarmerBatchesAnalytics; l
                     {header("feedKg", t("farmer.analytics.feed"))}
                     {header("fcr", "FCR")}
                     {showCfcr && header("cfcr", "cFCR")}
+                    {header("costPerKg", t("farmer.analytics.batches.costPerKg"))}
                     {header("costPerBird", t("farmer.analytics.batches.costPerBird"))}
                     {header("profit", t("farmer.analytics.profit"))}
                   </tr>
@@ -143,12 +148,18 @@ export function BatchesTab({ data, loading }: { data?: FarmerBatchesAnalytics; l
                         </td>
                       )}
                       <td className="whitespace-nowrap py-2 pr-3 text-right">
+                        {row.costPerKg != null ? rupees(row.costPerKg) : "—"}
+                        {row.costPerKg != null && row.status === "ACTIVE" && (
+                          <p className="text-xs text-muted-foreground">{t("farmer.analytics.batches.soFar")}</p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap py-2 pr-3 text-right">
                         {row.costPerBird != null ? rupees(row.costPerBird) : "—"}
                       </td>
-                      <td className={`whitespace-nowrap py-2 text-right font-medium ${moneyClass(row.profit)}`}>
-                        {signedRupees(row.profit)}
+                      <td className={`whitespace-nowrap py-2 text-right font-medium ${moneyClass(shownProfit(row))}`}>
+                        {signedRupees(shownProfit(row))}
                         {row.status === "ACTIVE" && (
-                          <p className="text-xs font-normal text-muted-foreground">{t("farmer.analytics.batches.soFar")}</p>
+                          <p className="text-xs font-normal text-muted-foreground">{profitNote(row)}</p>
                         )}
                       </td>
                     </tr>
@@ -170,10 +181,10 @@ export function BatchesTab({ data, loading }: { data?: FarmerBatchesAnalytics; l
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className={`whitespace-nowrap font-semibold ${moneyClass(row.profit)}`}>{signedRupees(row.profit)}</p>
+                        <p className={`whitespace-nowrap font-semibold ${moneyClass(shownProfit(row))}`}>{signedRupees(shownProfit(row))}</p>
                         {row.status === "ACTIVE" ? (
                           <Badge variant="outline" className="border-green-600/30 text-[10px] text-green-700">
-                            {t("farmer.analytics.batches.soFar")}
+                            {profitNote(row)}
                           </Badge>
                         ) : null}
                       </div>
@@ -192,6 +203,10 @@ export function BatchesTab({ data, loading }: { data?: FarmerBatchesAnalytics; l
                           value={row.batchType === "BROILER" && row.cfcr != null ? row.cfcr.toFixed(2) : "—"}
                         />
                       )}
+                      <Mini
+                        label={t("farmer.analytics.batches.costPerKg")}
+                        value={row.costPerKg != null ? rupees(row.costPerKg) : "—"}
+                      />
                       <Mini
                         label={t("farmer.analytics.batches.costPerBird")}
                         value={row.costPerBird != null ? rupees(row.costPerBird) : "—"}

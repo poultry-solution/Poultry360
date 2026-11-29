@@ -1,5 +1,6 @@
 import { nepalBatchDay } from "../utils/nepalBsDate";
 import { Request, Response } from "express";
+import bcrypt from "bcrypt";
 import prisma from "../utils/prisma";
 import {
   BatchStatus,
@@ -25,6 +26,7 @@ import {
 import { CloseBatchFcrSchema } from "../validation/fcrSchemas";
 import { closureLeftWhere, naturalDeathWhere } from "../services/farmerAnalytics/scope";
 import { assembleEggCost, loadEggCostInput, parseEggCostSettings } from "../services/layerEggCostService";
+import { assembleBirdCost, loadBirdCostInput, parseMarketRate } from "../services/broilerBirdCostService";
 import {
   batchScopedBy,
   farmScopedBy,
@@ -906,6 +908,18 @@ export const deleteBatch = async (
   }
 };
 
+/**
+ * Closing a batch is checked with the signed-in user's own password, so a
+ * wrong tap cannot change the batch. 403 (not 401) so the app does not log out.
+ */
+async function passwordProblem(userId: string | undefined, password: unknown): Promise<string | null> {
+  if (typeof password !== "string" || password.length === 0) return "Enter your password";
+  if (!userId) return "Enter your password";
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
+  if (!user?.password) return "Wrong password";
+  return (await bcrypt.compare(password, user.password)) ? null : "Wrong password";
+}
+
 // ==================== CLOSE BATCH ====================
 export const closeBatch = async (req: Request, res: Response): Promise<any> => {
   try {
@@ -920,6 +934,11 @@ export const closeBatch = async (req: Request, res: Response): Promise<any> => {
     }
 
     const { endDate, finalNotes, confirmRemainingAsDead } = data;
+
+    const badPassword = await passwordProblem(currentUserId, req.body?.password);
+    if (badPassword) {
+      return res.status(403).json({ message: badPassword, code: "PASSWORD_REQUIRED" });
+    }
 
     let batchOwnershipWhere: any = {};
     if (currentUserRole !== UserRole.SUPER_ADMIN) {
@@ -1392,6 +1411,57 @@ export const patchBatchEggCostSettings = async (req: Request, res: Response): Pr
     return res.json({ success: true, data: parsed.data });
   } catch (error) {
     console.error("Patch batch egg cost settings error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+// ==================== BIRD COST (broilers) ====================
+export const getBatchBirdCost = async (req: Request, res: Response): Promise<any> => {
+  try {
+    const { id } = req.params;
+    const ownership =
+      req.role === UserRole.SUPER_ADMIN ? {} : { farm: { ownerId: req.userId } };
+    const batch = await prisma.batch.findFirst({
+      where: { id, ...ownership },
+      select: {
+        id: true,
+        batchType: true,
+        startDate: true,
+        endDate: true,
+        status: true,
+        initialChicks: true,
+        marketRatePerKg: true,
+        marketRateDate: true,
+      },
+    });
+    if (!batch) return res.status(404).json({ message: "Batch not found" });
+    if (batch.batchType !== BatchType.BROILER) {
+      return res.status(400).json({ message: "Bird cost is only for broiler batches" });
+    }
+    const input = await loadBirdCostInput(batch);
+    return res.json({ success: true, data: assembleBirdCost(input) });
+  } catch (error) {
+    console.error("Get batch bird cost error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+export const patchBatchMarketRate = async (req: Request, res: Response): Promise<any> => {
+  try {
+    const { id } = req.params;
+    const ownership =
+      req.role === UserRole.SUPER_ADMIN ? {} : { farm: { ownerId: req.userId } };
+    const batch = await prisma.batch.findFirst({ where: { id, ...ownership }, select: { id: true, batchType: true } });
+    if (!batch) return res.status(404).json({ message: "Batch not found" });
+    if (batch.batchType !== BatchType.BROILER) {
+      return res.status(400).json({ message: "Market rate is only for broiler batches" });
+    }
+    const parsed = parseMarketRate(req.body ?? {});
+    if ("error" in parsed) return res.status(400).json({ message: parsed.error });
+    await prisma.batch.update({ where: { id }, data: parsed.data });
+    return res.json({ success: true, data: parsed.data });
+  } catch (error) {
+    console.error("Patch batch market rate error:", error);
     return res.status(500).json({ message: "Internal server error" });
   }
 };

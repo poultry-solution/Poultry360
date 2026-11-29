@@ -150,7 +150,7 @@ describe("Farmer layer batch API", () => {
     });
     expect(henSale.status).toBe(201);
 
-    const close = await api.post(`/batches/${batchId}/close`, { endDate: day(15), confirmRemainingAsDead: true });
+    const close = await api.post(`/batches/${batchId}/close`, { endDate: day(15), confirmRemainingAsDead: true, password });
     expect(close.status).toBe(200);
 
     const mort = await api.get(`/mortalities/batch/${batchId}`);

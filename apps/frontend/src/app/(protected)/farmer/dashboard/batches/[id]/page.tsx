@@ -34,6 +34,7 @@ import {
   useGetBatchAnalytics,
   useGetBatchFcrHistory,
   useGetBatchEggCost,
+  useGetBatchBirdCost,
   useDeleteBatch,
   useCloseBatch,
   useVerifyPasswordForBatchDelete,
@@ -108,6 +109,7 @@ import { ProfitLossTab } from "@/components/batches/tabs/ProfitLossTab";
 import { GrowthTab } from "@/components/batches/tabs/GrowthTab";
 import { EggProductionTab } from "@/components/batches/tabs/EggProductionTab";
 import { EggCostTab } from "@/components/batches/tabs/EggCostTab";
+import { BirdCostTab } from "@/components/batches/tabs/BirdCostTab";
 import { NotesTab } from "@/components/batches/tabs/NotesTab";
 import { createExpenseColumns } from "@/components/batches/configs/expenseColumns";
 import { createSalesColumns } from "@/components/batches/configs/salesColumns";
@@ -148,10 +150,9 @@ const BASE_TABS = [
   "Expenses",
   "Sales",
   "Mortality",
-  "Profit & Loss",
 ] as const;
-// Growth for Broiler, Egg Production for Layers
-type TabName = (typeof BASE_TABS)[number] | "Growth" | "Egg Production" | "Egg cost" | "Notes";
+// Growth for Broiler, Egg Production for Layers. Profit & Loss is always last.
+type TabName = (typeof BASE_TABS)[number] | "Growth" | "Bird cost" | "Egg Production" | "Egg cost" | "Notes" | "Profit & Loss";
 
 
 // helper banner
@@ -190,16 +191,24 @@ export default function BatchDetailPage() {
   // Same query as the Egg cost tab, so it is shared and refreshed with it.
   const isLayers = (batch as any)?.batchType === "LAYERS";
   const eggCostQuery = useGetBatchEggCost(safeBatchId, { enabled: !!batchId && isLayers });
+  // Broilers: cost per kg replaces "per bird" (same query as the Bird cost tab).
+  const isBroiler = (batch as any)?.batchType === "BROILER";
+  const birdCostQuery = useGetBatchBirdCost(safeBatchId, { enabled: !!batchId && isBroiler });
   const fcrHistory = fcrHistoryResponse?.data || [];
 
   const tabs: TabName[] = batch
     ? [
         ...BASE_TABS,
-        // Layers: eggs, then cost per egg. Broilers: growth.
-        ...((batch as any).batchType === "LAYERS" ? (["Egg Production", "Egg cost"] as const) : (["Growth"] as const)),
+        // Layers: eggs, then cost per egg. Broilers: cost per kg, then growth.
+        ...((batch as any).batchType === "LAYERS"
+          ? (["Egg Production", "Egg cost"] as const)
+          : isBroiler
+            ? (["Bird cost", "Growth"] as const)
+            : (["Growth"] as const)),
         "Notes",
+        "Profit & Loss",
       ]
-    : [...BASE_TABS, "Growth", "Notes"];
+    : [...BASE_TABS, "Growth", "Notes", "Profit & Loss"];
 
   const [activeTab, setActiveTab] = useState<TabName>("Overview");
   const [expensePage, setExpensePage] = useState(1);
@@ -217,6 +226,7 @@ export default function BatchDetailPage() {
     endDate: "",
     finalNotes: "",
     confirmRemainingAsDead: false,
+    password: "",
   });
   const [closeErrors, setCloseErrors] = useState<Record<string, string>>({});
 
@@ -464,6 +474,7 @@ export default function BatchDetailPage() {
       endDate: getTodayLocalDate(), // Today's date
       finalNotes: "",
       confirmRemainingAsDead: false,
+      password: "",
     });
     setCloseErrors({});
     setIsCloseModalOpen(true);
@@ -488,6 +499,10 @@ export default function BatchDetailPage() {
       }
     }
 
+    if (!closeBatchForm.password) {
+      errors.password = "Enter your password";
+    }
+
     setCloseErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -509,6 +524,7 @@ export default function BatchDetailPage() {
             Number(analytics?.currentChicks || 0) > 0
               ? closeBatchForm.confirmRemainingAsDead
               : false,
+          password: closeBatchForm.password,
         },
       });
 
@@ -524,10 +540,15 @@ export default function BatchDetailPage() {
         endDate: "",
         finalNotes: "",
         confirmRemainingAsDead: false,
+        password: "",
       });
       setCloseErrors({});
     } catch (error: any) {
       console.error("Close batch error:", error);
+      if (error?.response?.data?.code === "PASSWORD_REQUIRED") {
+        setCloseErrors((prev) => ({ ...prev, password: error.response.data.message }));
+        return;
+      }
       flash("error", error?.response?.data?.message || "Failed to close batch");
     }
   }
@@ -1647,12 +1668,20 @@ export default function BatchDetailPage() {
             tile={{
               label: "Avg weight",
               icon: Scale,
+              // Closed broiler: the real average from the scale (kg sold ÷ birds sold), not a sample.
               value:
-                analytics?.currentAvgWeight != null
-                  ? `${Number(analytics.currentAvgWeight).toFixed(2)} kg`
-                  : "—",
-              sub: analytics?.currentAvgWeight != null ? "Last weight" : "No weight yet",
-              loading: analyticsLoading,
+                isBatchClosed && birdCostQuery.data?.kg.avgSoldWeightKg != null
+                  ? `${birdCostQuery.data.kg.avgSoldWeightKg.toFixed(2)} kg`
+                  : analytics?.currentAvgWeight != null
+                    ? `${Number(analytics.currentAvgWeight).toFixed(2)} kg`
+                    : "—",
+              sub:
+                isBatchClosed && birdCostQuery.data?.kg.avgSoldWeightKg != null
+                  ? "Real average of birds sold"
+                  : analytics?.currentAvgWeight != null
+                    ? "Last weight"
+                    : "No weight yet",
+              loading: analyticsLoading || (isBatchClosed && isBroiler && birdCostQuery.isLoading),
             }}
           />
         )}
@@ -1681,6 +1710,9 @@ export default function BatchDetailPage() {
           eggCost={eggCostQuery.data}
           eggCostLoading={eggCostQuery.isLoading}
           onOpenEggCost={() => setActiveTab("Egg cost")}
+          birdCost={birdCostQuery.data}
+          birdCostLoading={birdCostQuery.isLoading}
+          onOpenBirdCost={() => setActiveTab("Bird cost")}
           batch={batch}
           analytics={analytics}
           fcrHistory={fcrHistory}
@@ -1765,6 +1797,8 @@ export default function BatchDetailPage() {
           perBirdRevenue={perBirdRevenue}
           isBatchClosed={isBatchClosed}
           expenses={(batch as any).expenses || []}
+          birdCost={birdCostQuery.data}
+          onOpenBirdCost={() => setActiveTab("Bird cost")}
         />
       )}
 
@@ -1791,6 +1825,10 @@ export default function BatchDetailPage() {
         />
       )}
 
+      {activeTab === "Bird cost" && batchId && isBroiler && (
+        <BirdCostTab batchId={batchId} onGoToGrowth={() => setActiveTab("Growth")} />
+      )}
+
       {activeTab === "Egg cost" && batchId && (batch as any).batchType === "LAYERS" && (
         <EggCostTab batchId={batchId} onGoToEggs={() => setActiveTab("Egg Production")} />
       )}
@@ -1804,6 +1842,7 @@ export default function BatchDetailPage() {
             endDate: "",
             finalNotes: "",
             confirmRemainingAsDead: false,
+            password: "",
           });
           setCloseErrors({});
         }}

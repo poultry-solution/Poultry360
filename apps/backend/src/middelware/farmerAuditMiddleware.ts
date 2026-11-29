@@ -35,6 +35,7 @@ const farmerActivityCopy: Record<string, FarmerActivityCopy> = {
   "POST batches/record/close": { description: "Closed a batch", targetType: "Batch" },
   "POST batches/record/reopen": { description: "Reopened a batch", targetType: "Batch" },
   "PATCH batches/record/egg-cost-settings": { description: "Changed egg cost settings", targetType: "Batch" },
+  "PATCH batches/record/market-rate": { description: "Changed broiler market rate", targetType: "Batch" },
 
   // Weights (attached under /batches via weightRoutes)
   "POST batches/record/weights": { description: "Recorded a bird weight", targetType: "Bird weight" },
