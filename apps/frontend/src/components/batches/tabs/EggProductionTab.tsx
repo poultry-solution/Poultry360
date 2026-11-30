@@ -5,12 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
-import { Plus, Loader2, PlusCircle } from "lucide-react";
+import { Plus, Loader2, PlusCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
 import { getNepalTodayAd } from "@/common/lib/nepali-date";
 import {
-  useGetEggProductionByBatch,
+  useGetEggProductionPage,
   useCreateEggProduction,
   useDeleteEggProduction,
 } from "@/fetchers/batches/batchQueries";
@@ -26,7 +26,11 @@ interface EggProductionTabProps {
 }
 
 export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabProps) {
-  const { data, isLoading, error } = useGetEggProductionByBatch(batchId);
+  // 10 rows a page, newest first, paged on the server. The totals row comes from the
+  // server too and always counts every record, not only this page.
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error } = useGetEggProductionPage(batchId, page, PAGE_SIZE);
   const { data: eggTypesData } = useGetEggTypes({ enabled: true });
   const eggTypes = eggTypesData?.data ?? [];
 
@@ -44,7 +48,14 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
   const [addTypeError, setAddTypeError] = useState("");
   const [deleteError, setDeleteError] = useState("");
 
-  const records = data?.data ?? [];
+  const pageRecords = data?.data ?? [];
+  const totalRecords = data?.pagination?.total ?? 0;
+  const totalPages = data?.pagination?.totalPages ?? 1;
+  const currentPage = Math.min(page, totalPages);
+  // A delete can empty the last page: step back to the new last page.
+  React.useEffect(() => {
+    if (data?.pagination && page > data.pagination.totalPages) setPage(data.pagination.totalPages);
+  }, [data?.pagination, page]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,22 +123,13 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
     return (r.entries ?? []).reduce((sum: number, e: any) => sum + (e.count ?? 0), 0);
   };
 
-  // Totals across all records: per egg type and grand total
+  // Totals across ALL records (from the server): per egg type and grand total
   const totalsByType = React.useMemo(() => {
     const byType: Record<string, number> = {};
-    for (const t of eggTypes) {
-      byType[t.id] = records.reduce(
-        (sum: number, r: any) => sum + getCountForRecord(r, t.id),
-        0
-      );
-    }
+    for (const row of data?.totals?.byType ?? []) byType[row.eggTypeId] = row.count;
     return byType;
-  }, [records, eggTypes]);
-
-  const grandTotal = React.useMemo(
-    () => Object.values(totalsByType).reduce((a, b) => a + b, 0),
-    [totalsByType]
-  );
+  }, [data?.totals]);
+  const grandTotal = data?.totals?.total ?? 0;
 
   return (
     <Card>
@@ -214,7 +216,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
           <div className="text-center py-8">
             <p className="text-red-600">Failed to load egg production records.</p>
           </div>
-        ) : records.length === 0 ? (
+        ) : totalRecords === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             No egg production records yet.
           </div>
@@ -234,9 +236,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {[...records]
-                  .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                  .map((r: any) => (
+                {pageRecords.map((r: any) => (
                     <tr key={r.id} className="hover:bg-muted/30">
                       <td className="px-4 py-2">
                         <DateDisplay date={r.date} format="short" />
@@ -279,6 +279,37 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
                 </tr>
               </tfoot>
             </table>
+            <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-sm text-muted-foreground">
+                Showing {(currentPage - 1) * PAGE_SIZE + 1}-{Math.min(currentPage * PAGE_SIZE, totalRecords)} of{" "}
+                {totalRecords} · Total row counts every record
+              </div>
+              <div className="flex items-center justify-between gap-3 sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(currentPage - 1)}
+                  disabled={currentPage <= 1}
+                >
+                  <ChevronLeft className="mr-1 h-4 w-4" />
+                  Previous
+                </Button>
+                <span className="text-sm font-medium">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(currentPage + 1)}
+                  disabled={currentPage >= totalPages}
+                >
+                  Next
+                  <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </div>
         )}
       </CardContent>

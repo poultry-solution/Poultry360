@@ -97,6 +97,38 @@ describe("Farmer layer batch API", () => {
     await cleanupUser(userId);
   });
 
+  it("pages egg records on the server, with totals of all records; no page = old full list", async () => {
+    // Old way (no page): every record, newest first, no paging fields.
+    const all = await api.get(`/batches/${batchId}/egg-production`);
+    expect(all.status).toBe(200);
+    expect(all.body.data).toHaveLength(2);
+    expect(all.body.pagination).toBeUndefined();
+
+    // Page 1 of 2 (1 per page): newest record only, but totals count both records.
+    const p1 = await api.get(`/batches/${batchId}/egg-production?page=1&limit=1`);
+    expect(p1.status).toBe(200);
+    expect(p1.body.data).toHaveLength(1);
+    expect(p1.body.data[0].id).toBe(dayB);
+    expect(p1.body.pagination).toEqual({ page: 1, limit: 1, total: 2, totalPages: 2 });
+    expect(p1.body.totals).toEqual({ byType: [{ eggTypeId: largeId, count: 150 }], total: 150 });
+
+    const p2 = await api.get(`/batches/${batchId}/egg-production?page=2&limit=1`);
+    expect(p2.body.data[0].id).toBe(dayA);
+    expect(p2.body.totals.total).toBe(150);
+
+    // Past the last page: no rows, totals still right.
+    const p3 = await api.get(`/batches/${batchId}/egg-production?page=3&limit=1`);
+    expect(p3.body.data).toHaveLength(0);
+    expect(p3.body.totals.total).toBe(150);
+
+    // Default limit is 10.
+    expect((await api.get(`/batches/${batchId}/egg-production?page=1`)).body.pagination.limit).toBe(10);
+
+    for (const bad of ["page=0", "page=abc", "page=1&limit=0", "page=1&limit=500"]) {
+      expect((await api.get(`/batches/${batchId}/egg-production?${bad}`)).status).toBe(400);
+    }
+  });
+
   it("checks egg stock per egg type, even when the type is on two lines", async () => {
     expect(await stock()).toBe(150);
 

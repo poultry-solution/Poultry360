@@ -51,6 +51,8 @@ export type EggCostInput = {
   feed: Array<{ date: Date; quantityKg: number }>;
   stock: Array<{ eggTypeId: string; quantity: number }>;
   eggTypes: Array<{ id: string; name: string }>;
+  /** Money from sales that are not eggs or hens (manure, sacks…). */
+  otherSalesMoney?: number;
 };
 
 export function costGroupOf(category: string | null | undefined): Group {
@@ -430,6 +432,35 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
     return { reason: "ok" as const, monthStart: start, months };
   })();
 
+  // ---- Where we stand (Profit & Loss / Overview).
+  // Running: sales − running costs − the part of the hen cost used so far (the same
+  // spread as full cost per egg), so the hens' cost is not all charged to the first
+  // months. Hen money already counts inside "expected old hen money" when the farmer
+  // set one, so it is added only when that is 0. Closed: plain sales − all costs.
+  const otherMoney = Math.max(0, Number(input.otherSalesMoney ?? 0));
+  const henMoneyCounted = closed || expectedSpent <= 0;
+  const henCostUsed = closed ? depreciable : countedSoFar;
+  const fairProfit = closed
+    ? totalEggMoney + totalHenMoney + otherMoney - totalCost
+    : totalEggMoney + (henMoneyCounted ? totalHenMoney : 0) + otherMoney - totalRunning - henCostUsed;
+  const layDaysSoFar = dayNumber(endDay) - dayNumber(layingStartDay) + 1;
+  const standing = {
+    final: closed,
+    eggMoney: round(totalEggMoney),
+    henMoney: round(totalHenMoney),
+    henMoneyCounted,
+    otherMoney: round(otherMoney),
+    runningCost: round(totalRunning),
+    flockCost: round(flockCost),
+    henCostUsed: round(henCostUsed),
+    henCostLeft: closed ? 0 : round(Math.max(0, depreciable - countedSoFar)),
+    fairProfit: round(fairProfit),
+    layWeeksSoFar: r1(layDaysSoFar / 7),
+    spreadWeeks: r1(spreadDays / 7),
+    settingsDefault: batch.plannedSellAgeWeeks == null && batch.expectedSpentBirdValue == null,
+    profitPerTray: r2(div(fairProfit * EGGS_PER_TRAY, totalEggs)),
+  };
+
   // ---- Prices by egg type and the worth of eggs in stock
   const stockBy = new Map(input.stock.map((s) => [s.eggTypeId, Number(s.quantity || 0)]));
   const typeIds = new Set([...laidByType.keys(), ...soldByType.keys(), ...stockBy.keys()]);
@@ -508,6 +539,7 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
       extraProfit: paidBack ? round(recovered - flockCost) : 0,
       expected,
     },
+    standing,
     prices: {
       averagePrice: r2(wholeSalePrice),
       byType,
@@ -530,7 +562,7 @@ export async function loadEggCostInput(batch: {
   farm: { ownerId: string };
 }): Promise<EggCostInput> {
   const batchId = batch.id;
-  const [expenses, eggs, eggSales, henSales, deaths, feed, stock, eggTypes] = await Promise.all([
+  const [expenses, eggs, eggSales, henSales, deaths, feed, stock, eggTypes, otherSales] = await Promise.all([
     prisma.expense.findMany({ where: { batchId }, select: { date: true, amount: true, category: { select: { name: true } } } }),
     prisma.eggProductionEntry.findMany({
       where: { eggProduction: { batchId } },
@@ -552,6 +584,7 @@ export async function loadEggCostInput(batch: {
     prisma.feedConsumption.findMany({ where: { batchId }, select: { date: true, quantityKg: true } }),
     prisma.batchEggInventory.findMany({ where: { batchId }, select: { eggTypeId: true, quantity: true } }),
     prisma.eggType.findMany({ where: { userId: batch.farm.ownerId }, select: { id: true, name: true } }),
+    prisma.sale.aggregate({ where: { batchId, itemType: { notIn: ["EGGS", "Chicken_Meat"] } }, _sum: { amount: true } }),
   ]);
   return {
     batch: {
@@ -577,6 +610,7 @@ export async function loadEggCostInput(batch: {
     feed: feed.map((f) => ({ date: f.date, quantityKg: Number(f.quantityKg ?? 0) })),
     stock,
     eggTypes,
+    otherSalesMoney: Number(otherSales._sum.amount ?? 0),
   };
 }
 

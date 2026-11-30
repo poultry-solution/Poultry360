@@ -4,7 +4,7 @@ import { Egg, Percent, Receipt, Scale, TrendingUp, Wallet } from "lucide-react";
 import { StatTile, rupees } from "@/components/dashboard/StatsCards";
 import type { BatchBirdCost, BatchEggCost } from "@/fetchers/batches/batchQueries";
 import { perKgMoney } from "@/components/batches/tabs/BirdCostTab";
-import { LayerPaybackBlock } from "@/components/batches/eggCost/LayerSummary";
+import { LayerPaybackBlock, LayerStandingCard, fairProfitNote } from "@/components/batches/eggCost/LayerSummary";
 
 interface ProfitLossTabProps {
   /** Running layer batches show hen cost payback instead of "per bird". */
@@ -118,6 +118,10 @@ export function ProfitLossTab({
   // Broilers: a running batch still has birds in the shed, so "sales − costs" is not the result.
   // Show profit if all were sold today (market rate × weight) and per kg numbers instead.
   const isBroiler = batch?.batchType === "BROILER";
+  // Layers: the egg cost view (hen cost shared over laying weeks) gives a fair profit.
+  const ec = isLayers && eggCost?.status === "OK" ? eggCost : null;
+  const layerRunning = isLayers && !isBatchClosed && !!ec;
+  const tray = (perEgg: number | null | undefined) => (perEgg == null ? null : perEgg * 30);
   const bc = isBroiler ? birdCost : undefined;
   const running = isBroiler && !isBatchClosed;
   const ifToday = running ? bc?.market?.profitIfSoldToday ?? null : null;
@@ -156,7 +160,17 @@ export function ProfitLossTab({
             sub: `${count((expenses || []).length)} ${(expenses || []).length === 1 ? "entry" : "entries"}`,
           }}
         />
-        {running ? (
+        {layerRunning && ec ? (
+          <StatTile
+            tile={{
+              label: "Fair profit so far",
+              icon: Wallet,
+              value: signedRupees(ec.standing.fairProfit),
+              valueClass: colorOf(ec.standing.fairProfit),
+              sub: fairProfitNote(ec),
+            }}
+          />
+        ) : running ? (
           <StatTile
             tile={
               ifToday != null
@@ -187,7 +201,22 @@ export function ProfitLossTab({
             }}
           />
         )}
-        {isLayers ? (
+        {ec ? (
+          <StatTile
+            tile={{
+              label: isBatchClosed ? "Final cost per tray" : "Full cost per tray",
+              icon: Egg,
+              value: (() => {
+                const v = tray(isBatchClosed ? ec.full.finalPerEgg : ec.full.fullPerEgg);
+                return v == null ? "—" : rupees(Math.round(v));
+              })(),
+              sub:
+                ec.prices.averagePrice != null
+                  ? `Sold at ${rupees(Math.round(ec.prices.averagePrice * 30))} per tray`
+                  : "No egg sales yet",
+            }}
+          />
+        ) : isLayers ? (
           <StatTile
             tile={{
               label: "Egg sales",
@@ -220,7 +249,12 @@ export function ProfitLossTab({
       </div>
 
       {/* Per bird (broiler, closed layer) · hen cost payback (running layer) */}
-      {isLayers && !isBatchClosed ? (
+      {layerRunning && ec ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          <LayerStandingCard eggCost={ec} onOpen={onOpenEggCost} />
+          <LayerPaybackBlock eggCost={eggCost} onOpen={onOpenEggCost} />
+        </div>
+      ) : isLayers && !isBatchClosed ? (
         <div className="grid gap-4 md:grid-cols-2">
           <LayerPaybackBlock eggCost={eggCost} onOpen={onOpenEggCost} />
           <Card>
@@ -348,6 +382,28 @@ export function ProfitLossTab({
                   {signedRupees(-perBroilerExpenseData.netExpenses)} ÷ {count(divisor.birds)} {divisor.label}
                 </p>
               )}
+              {ec && isBatchClosed ? (
+                <div className="mt-4 space-y-2 border-t pt-3 text-sm">
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">Profit per tray</span>
+                    <span className={`font-medium ${colorOf(ec.standing.profitPerTray)}`}>
+                      {ec.standing.profitPerTray == null ? "—" : signedRupees(ec.standing.profitPerTray)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">Final cost per tray</span>
+                    <span className="font-medium">
+                      {ec.full.finalPerEgg == null ? "—" : rupees(Math.round(ec.full.finalPerEgg * 30))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-muted-foreground">Egg price per tray</span>
+                    <span className="font-medium">
+                      {ec.prices.averagePrice == null ? "—" : rupees(Math.round(ec.prices.averagePrice * 30))}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
             </div>
             <div className="space-y-2 text-sm">
               {birdSteps.map(([label, value]) => (
@@ -391,6 +447,16 @@ export function ProfitLossTab({
                   </span>
                   <span className="font-medium">{bc?.sales.saleRatePerKg != null ? perKgMoney(bc.sales.saleRatePerKg) : "—"}</span>
                 </div>
+              ) : ec ? (
+                <div className="flex justify-between gap-4 border-t pt-3">
+                  <span className="text-muted-foreground">
+                    Egg price per tray
+                    <span className="ml-1.5 text-xs text-gray-400">average, all eggs sold</span>
+                  </span>
+                  <span className="font-medium">
+                    {ec.prices.averagePrice == null ? "—" : rupees(Math.round(ec.prices.averagePrice * 30))}
+                  </span>
+                </div>
               ) : (
               <div className="flex justify-between gap-4 border-t pt-3">
                 <span className="text-muted-foreground">
@@ -417,6 +483,29 @@ export function ProfitLossTab({
               <p className="text-sm text-muted-foreground">No costs recorded yet.</p>
             ) : (
               <div className="space-y-3 text-sm">
+                {ec ? (
+                  <div className="space-y-1.5 rounded-md bg-gray-50 p-2.5">
+                    {(
+                      [
+                        ["Hens + rearing (one time)", ec.standing.flockCost],
+                        ["Running (from first egg)", ec.standing.runningCost],
+                      ] as Array<[string, number]>
+                    ).map(([label, amount]) => (
+                      <div key={label} className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">{label}</span>
+                        <span className="font-medium">
+                          {rupees(amount)}
+                          {/* Running batch: whole hen cost ÷ eggs so far would mislead, so per tray only on running costs. */}
+                          {ec.full.totalEggs > 0 && (isBatchClosed || label.startsWith("Running")) ? (
+                            <span className="ml-1.5 text-xs font-normal text-gray-400">
+                              {rupees(Math.round((amount * 30) / ec.full.totalEggs))}/tray
+                            </span>
+                          ) : null}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 {costRows.map((row) => {
                   const share = expensesTotal > 0 ? (row.amount / expensesTotal) * 100 : 0;
                   return (

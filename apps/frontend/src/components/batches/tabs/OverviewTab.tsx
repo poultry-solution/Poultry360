@@ -15,7 +15,7 @@ import { useCalendar } from "@/common/hooks/useCalendar";
 import { useAuth } from "@/common/store/store";
 import type { FcrHistoryRow } from "@/types/fcr";
 import type { BatchBirdCost, BatchEggCost } from "@/fetchers/batches/batchQueries";
-import { LayerMoneyRow } from "@/components/batches/eggCost/LayerSummary";
+import { LayerMoneyRow, fairProfitNote } from "@/components/batches/eggCost/LayerSummary";
 import { BroilerMoneyRow } from "@/components/batches/tabs/BirdCostTab";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
@@ -140,6 +140,8 @@ export function OverviewTab({
   // Running broiler with a market rate + weight: the birds in the shed are worth money,
   // so show the profit if all were sold today instead of a scary "loss so far".
   const isBroilerRunning = batch?.batchType === "BROILER" && !isBatchClosed;
+  // Running layers: fair profit (hen cost shared over the laying weeks), not "loss so far".
+  const layerStanding = isLayers && !isBatchClosed && eggCost?.status === "OK" ? eggCost : null;
   const shedMarket =
     isBroilerRunning && birdCost?.market?.profitIfSoldToday != null && birdCost.market.birdsWorth != null
       ? birdCost.market
@@ -271,7 +273,25 @@ export function OverviewTab({
                 <span className="text-muted-foreground">Costs</span>
                 <span className="font-medium">{rupees(expensesTotal)}</span>
               </div>
-              {shedMarket ? (
+              {layerStanding ? (
+                <div className="border-t pt-3">
+                  <div className="flex justify-between gap-4">
+                    <span className="font-medium">Fair profit so far</span>
+                    <span
+                      className={`text-base font-bold ${
+                        Math.round(layerStanding.standing.fairProfit) > 0
+                          ? "text-green-600"
+                          : Math.round(layerStanding.standing.fairProfit) < 0
+                            ? "text-red-600"
+                            : "text-gray-600"
+                      }`}
+                    >
+                      {signedRupees(layerStanding.standing.fairProfit)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">{fairProfitNote(layerStanding)}</p>
+                </div>
+              ) : shedMarket ? (
                 <>
                   <div className="flex justify-between gap-4">
                     <span className="text-muted-foreground">

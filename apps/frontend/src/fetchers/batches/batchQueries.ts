@@ -200,6 +200,23 @@ export type BatchEggCost =
         remaining: number;
       };
       warnings: string[];
+      /** Where we stand: sales − running costs − hen cost used so far (final when closed). */
+      standing: {
+        final: boolean;
+        eggMoney: number;
+        henMoney: number;
+        henMoneyCounted: boolean;
+        otherMoney: number;
+        runningCost: number;
+        flockCost: number;
+        henCostUsed: number;
+        henCostLeft: number;
+        fairProfit: number;
+        layWeeksSoFar: number | null;
+        spreadWeeks: number | null;
+        settingsDefault: boolean;
+        profitPerTray: number | null;
+      };
       payback: {
         flockCost: number;
         chicks: number;
@@ -357,6 +374,30 @@ export const useGetEggProductionByBatch = (
       const response = await axiosInstance.get(`/batches/${batchId}/egg-production`, { params });
       return response.data;
     },
+    enabled: (options?.enabled !== false) && !!batchId,
+  });
+};
+
+/** One page of egg records (newest first) + totals of ALL records, worked out on the server. */
+export const useGetEggProductionPage = (
+  batchId: string,
+  page: number,
+  limit = 10,
+  options?: { enabled?: boolean }
+) => {
+  return useQuery<{
+    success: boolean;
+    data: EggProductionRecord[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+    totals: { byType: Array<{ eggTypeId: string; count: number }>; total: number };
+  }>({
+    // Under eggProduction(batchId), so adding or removing a record refreshes it.
+    queryKey: [...batchKeys.eggProduction(batchId), "page", page, limit],
+    queryFn: async () => {
+      const response = await axiosInstance.get(`/batches/${batchId}/egg-production`, { params: { page, limit } });
+      return response.data;
+    },
+    placeholderData: (previous) => previous,
     enabled: (options?.enabled !== false) && !!batchId,
   });
 };

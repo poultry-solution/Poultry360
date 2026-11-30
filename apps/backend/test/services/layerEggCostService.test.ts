@@ -327,6 +327,47 @@ describe("assembleEggCost", () => {
 });
 
 describe("parseEggCostSettings", () => {
+  // Egg money 12,310 (9,310 + 3,000) · hen money 4,000 · running 18,000 · flock 71,000 · eggs 1,400.
+  it("fair profit so far: sales − running costs − hen cost used so far (not the whole hen cost)", () => {
+    const v: any = assembleEggCost(baseInput(), NOW);
+    const used = v.flock.countedSoFar;
+    expect(used).toBeGreaterThan(0);
+    expect(used).toBeLessThan(71000);
+    expect(v.standing).toMatchObject({
+      final: false,
+      eggMoney: 12310,
+      henMoney: 4000,
+      henMoneyCounted: true, // no expected old-hen money set, so real hen money counts
+      runningCost: 18000,
+      flockCost: 71000,
+      henCostUsed: used,
+      henCostLeft: v.flock.remaining,
+      settingsDefault: true,
+    });
+    expect(v.standing.fairProfit).toBe(round2(12310 + 4000 - 18000 - used));
+    // Much better than the plain "sales − all costs" (−72,690), because most hen cost is still ahead.
+    expect(v.standing.fairProfit).toBeGreaterThan(12310 + 4000 - 89000);
+  });
+
+  it("fair profit: hen money is not counted twice when expected old-hen money is set", () => {
+    const input = baseInput();
+    input.batch.expectedSpentBirdValue = 20000;
+    input.otherSalesMoney = 1000;
+    const v: any = assembleEggCost(input, NOW);
+    expect(v.standing.henMoneyCounted).toBe(false);
+    expect(v.standing.otherMoney).toBe(1000);
+    expect(v.standing.fairProfit).toBe(round2(12310 + 1000 - 18000 - v.flock.countedSoFar));
+    expect(v.standing.settingsDefault).toBe(false);
+  });
+
+  it("fair profit when closed = all sales − all costs, nothing left to count", () => {
+    const input = baseInput();
+    input.batch = { ...input.batch, status: "COMPLETED", endDate: on(MANGSIR, 4) };
+    const v: any = assembleEggCost(input, NOW);
+    expect(v.standing).toMatchObject({ final: true, fairProfit: -72690, henCostLeft: 0, henCostUsed: 67000 });
+    expect(v.standing.profitPerTray).toBe(-1557.64); // −72,690 × 30 ÷ 1,400
+  });
+
   it("checks the sell age and hen money", () => {
     expect(parseEggCostSettings({ plannedSellAgeWeeks: 72, expectedSpentBirdValue: "120000" })).toEqual({
       data: { plannedSellAgeWeeks: 72, expectedSpentBirdValue: 120000 },
