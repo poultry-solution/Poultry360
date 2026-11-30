@@ -1,4 +1,4 @@
-import { assembleEggCost, costGroupOf, type EggCostInput } from "../../src/services/layerEggCostService";
+import { assembleEggCost, costGroupOf, parseEggCostSettings, type EggCostInput } from "../../src/services/layerEggCostService";
 import { bsMonthStartDayKey } from "../../src/utils/nepalBsDate";
 import { dayKeyFromNumber, dayNumber } from "../../src/services/farmerAnalytics/period";
 
@@ -75,6 +75,9 @@ function baseInput(): EggCostInput {
   };
 }
 const NOW = new Date(`${dayKeyFromNumber(dayNumber(MANGSIR) + 4)}T06:00:00.000Z`); // Mangsir 5, midday Nepal
+const LAY_START = dayNumber(ASHWIN) + 19;
+const LAID_DAYS = dayNumber(MANGSIR) + 4 - LAY_START + 1; // Ashwin 20 to Mangsir 5
+const round2 = (v: number) => Math.round(v * 100) / 100;
 
 describe("costGroupOf", () => {
   it("groups by category name", () => {
@@ -94,7 +97,16 @@ describe("assembleEggCost", () => {
     expect(view.layingStartDay).toBe(dayKeyFromNumber(dayNumber(ASHWIN) + 19));
     expect(view.payback).toMatchObject({ flockCost: 71000, chicks: 66000, rearing: 5000 });
     expect(view.periods.whole.runningCost).toBe(18000);
-    expect(view.full).toMatchObject({ totalCost: 89000, totalEggs: 1400, fullPerEgg: 63.57, finalPerEgg: null, fullBreakEvenPerTray: 1907, eggsPerHen: 14 });
+    // Hen cost 71,000 is spread over 541 laying days (80 weeks − 19 rearing days), not put on the first eggs.
+    const counted = (71000 / 541) * LAID_DAYS;
+    expect(view.full).toMatchObject({
+      totalCost: 89000,
+      totalEggs: 1400,
+      fullPerEgg: round2((18000 + counted) / 1400),
+      allCostSoFarPerEgg: 63.57, // old way: every cost ÷ every egg
+      finalPerEgg: null,
+      eggsPerHen: 14,
+    });
     expect(view.hensNow).toBe(85);
   });
 
@@ -242,5 +254,130 @@ describe("assembleEggCost", () => {
     expect(v.periods.current.salePrice).toBeNull();
     expect(v.periods.current.marginPerEgg).toBeNull();
     expect(v.prices.stockWorth).toBeNull();
+  });
+
+  it("spreads the hen cost evenly over the laying days", () => {
+    const f = view.flock;
+    expect(f.settings).toEqual({ plannedSellAgeWeeks: 80, expectedSpentBirdValue: 0, isDefault: true });
+    expect(f.flockCost).toBe(71000);
+    expect(f.depreciable).toBe(71000);
+    expect(f.spreadWeeks).toBe(77.3); // 541 days
+    expect(f.perDay).toBe(round2(71000 / 541));
+    expect(f.countedSoFar).toBe(round2((71000 / 541) * LAID_DAYS));
+    expect(f.remaining).toBe(round2(71000 - (71000 / 541) * LAID_DAYS));
+    expect(view.warnings.some((w: string) => w.includes("80 weeks"))).toBe(true);
+    // Kartik: running 13,000 + a full month of hen share, ÷ 900 eggs.
+    const kartik = view.monthly.find((m: any) => m.start === KARTIK);
+    expect(kartik.fullPerEgg).toBe(round2((13000 + (71000 / 541) * KARTIK_DAYS) / 900));
+    expect(kartik.runningPerEgg).toBe(round2(13000 / 900));
+    // Each month gets a share, so the sum of shares = what is counted so far.
+    const shares = ["current", "previous"].map((k) => view.periods[k].henShare);
+    expect(shares[0] + shares[1]).toBeLessThanOrEqual(f.countedSoFar);
+  });
+
+  it("takes the expected hen sale money off before spreading, and uses the chosen sell age", () => {
+    const input = baseInput();
+    input.batch.plannedSellAgeWeeks = 60;
+    input.batch.expectedSpentBirdValue = 11000;
+    const v: any = assembleEggCost(input, NOW);
+    expect(v.flock.depreciable).toBe(60000);
+    expect(v.flock.perDay).toBe(round2(60000 / (420 - 19)));
+    expect(v.flock.settings.isDefault).toBe(false);
+    expect(v.warnings.some((w: string) => w.includes("80 weeks"))).toBe(false);
+    expect(v.full.fullPerEgg).toBe(round2((18000 + (60000 / 401) * LAID_DAYS) / 1400));
+  });
+
+  it("stops the hen share after the sell age, so it is never counted twice", () => {
+    const input = baseInput();
+    input.batch.plannedSellAgeWeeks = 30; // 210 days; laying starts on day 20 → 191 days of share
+    const late = new Date(`${dayKeyFromNumber(dayNumber(ASHWIN) + 400)}T06:00:00.000Z`);
+    const v: any = assembleEggCost(input, late);
+    expect(v.flock.countedSoFar).toBe(71000);
+    expect(v.flock.remaining).toBe(0);
+    expect(v.warnings.some((w: string) => w.includes("older than the sell age"))).toBe(true);
+  });
+
+  it("uses the laying days so far when the sell age is before laying", () => {
+    const input = baseInput();
+    input.batch.plannedSellAgeWeeks = 30;
+    input.batch.startDate = on(ASHWIN, 1);
+    // Move laying to after 30 weeks by pushing every egg 300 days later.
+    input.eggs = input.eggs.map((e) => ({ ...e, date: new Date(e.date.getTime() + 300 * 864e5) }));
+    const late = new Date(`${dayKeyFromNumber(dayNumber(MANGSIR) + 304)}T06:00:00.000Z`);
+    const v: any = assembleEggCost(input, late);
+    // Every cost is now before laying, so all of it is flock cost and all of it is counted.
+    expect(v.flock.flockCost).toBe(89000);
+    expect(v.flock.countedSoFar).toBe(89000);
+    expect(v.warnings.some((w: string) => w.includes("before laying started"))).toBe(true);
+  });
+
+  it("final cost at close = all costs − real hen sales ÷ eggs, whatever the sell age guess", () => {
+    const input = baseInput();
+    input.batch.status = "COMPLETED";
+    input.batch.endDate = NOW;
+    input.batch.plannedSellAgeWeeks = 100;
+    const v: any = assembleEggCost(input, NOW);
+    expect(v.full.finalPerEgg).toBe(60.71);
+    expect(v.warnings).toEqual([]);
+    // Months use the real hen sales and real laying days, so the whole-batch full cost = final.
+    expect(v.flock.depreciable).toBe(67000); // 71,000 − 4,000 hens sold
+    expect(v.flock.countedSoFar).toBe(67000);
+    expect(v.full.fullPerEgg).toBe(60.71);
+  });
+});
+
+describe("parseEggCostSettings", () => {
+  // Egg money 12,310 (9,310 + 3,000) · hen money 4,000 · running 18,000 · flock 71,000 · eggs 1,400.
+  it("fair profit so far: sales − running costs − hen cost used so far (not the whole hen cost)", () => {
+    const v: any = assembleEggCost(baseInput(), NOW);
+    const used = v.flock.countedSoFar;
+    expect(used).toBeGreaterThan(0);
+    expect(used).toBeLessThan(71000);
+    expect(v.standing).toMatchObject({
+      final: false,
+      eggMoney: 12310,
+      henMoney: 4000,
+      henMoneyCounted: true, // no expected old-hen money set, so real hen money counts
+      runningCost: 18000,
+      flockCost: 71000,
+      henCostUsed: used,
+      henCostLeft: v.flock.remaining,
+      settingsDefault: true,
+    });
+    expect(v.standing.fairProfit).toBe(round2(12310 + 4000 - 18000 - used));
+    // Much better than the plain "sales − all costs" (−72,690), because most hen cost is still ahead.
+    expect(v.standing.fairProfit).toBeGreaterThan(12310 + 4000 - 89000);
+  });
+
+  it("fair profit: hen money is not counted twice when expected old-hen money is set", () => {
+    const input = baseInput();
+    input.batch.expectedSpentBirdValue = 20000;
+    input.otherSalesMoney = 1000;
+    const v: any = assembleEggCost(input, NOW);
+    expect(v.standing.henMoneyCounted).toBe(false);
+    expect(v.standing.otherMoney).toBe(1000);
+    expect(v.standing.fairProfit).toBe(round2(12310 + 1000 - 18000 - v.flock.countedSoFar));
+    expect(v.standing.settingsDefault).toBe(false);
+  });
+
+  it("fair profit when closed = all sales − all costs, nothing left to count", () => {
+    const input = baseInput();
+    input.batch = { ...input.batch, status: "COMPLETED", endDate: on(MANGSIR, 4) };
+    const v: any = assembleEggCost(input, NOW);
+    expect(v.standing).toMatchObject({ final: true, fairProfit: -72690, henCostLeft: 0, henCostUsed: 67000 });
+    expect(v.standing.profitPerTray).toBe(-1557.64); // −72,690 × 30 ÷ 1,400
+  });
+
+  it("checks the sell age and hen money", () => {
+    expect(parseEggCostSettings({ plannedSellAgeWeeks: 72, expectedSpentBirdValue: "120000" })).toEqual({
+      data: { plannedSellAgeWeeks: 72, expectedSpentBirdValue: 120000 },
+    });
+    expect(parseEggCostSettings({ plannedSellAgeWeeks: null, expectedSpentBirdValue: "" })).toEqual({
+      data: { plannedSellAgeWeeks: null, expectedSpentBirdValue: null },
+    });
+    expect("error" in parseEggCostSettings({ plannedSellAgeWeeks: 20 })).toBe(true);
+    expect("error" in parseEggCostSettings({ plannedSellAgeWeeks: 72.5 })).toBe(true);
+    expect("error" in parseEggCostSettings({ expectedSpentBirdValue: -1 })).toBe(true);
+    expect("error" in parseEggCostSettings({})).toBe(true);
   });
 });

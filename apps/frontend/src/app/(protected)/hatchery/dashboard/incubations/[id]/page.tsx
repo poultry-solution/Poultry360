@@ -49,6 +49,7 @@ import {
 import { toast } from "sonner";
 import { useHatcheryParties } from "@/fetchers/hatchery/hatcheryPartyQueries";
 import { HatcheryCashAccountField } from "@/components/hatchery/HatcheryCashAccountField";
+import { useHatcheryChickCost } from "@/fetchers/hatchery/hatcheryChickCostQueries";
 import { HatcherySaleBill } from "../../sales/_components/HatcherySaleBill";
 import { SaleSavedPrompt } from "../../sales/_components/SaleSavedPrompt";
 import type { HatcherySaleType } from "@/fetchers/hatchery/hatcherySaleQueries";
@@ -179,6 +180,9 @@ export default function IncubationDetailPage() {
 // ─── Overview Tab ─────────────────────────────────────────────────────────────
 
 function OverviewTab({ batch }: { batch: any }) {
+  const { data: chickCost } = useHatcheryChickCost(batch.parentBatchId ?? "", !!batch.parentBatchId);
+  const costRow =
+    chickCost && chickCost.status !== "REARING" ? chickCost.incubations.find((row) => row.id === batch.id) : undefined;
   const s = batch.summary;
   const hatched = batch.stage === "COMPLETED" || Number(s.totalHatched) > 0;
   const n = (v: number | string) => Number(v ?? 0).toLocaleString();
@@ -259,13 +263,24 @@ function OverviewTab({ batch }: { batch: any }) {
       )}
 
       {hatched ? (
-        <OverviewGroup title="Sales" cols="grid-cols-2 sm:grid-cols-3">
+        <OverviewGroup title="Sales" cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
           <OverviewTile label="Chicks sold" value={n(s.totalSalesCount)} sub={pctOf(Number(s.totalSalesCount), Number(s.totalHatched)) + " of chicks hatched"} />
           <OverviewTile label="Sales" value={formatRupeesExact(s.totalSalesRevenue)} sub="Chick sales" tone="text-green-700" />
           <OverviewTile
             label="Average price"
             value={Number(s.totalSalesCount) > 0 ? formatRupeesExact(Number(s.totalSalesRevenue) / Number(s.totalSalesCount)) : "—"}
             sub="Per chick sold"
+          />
+          <OverviewTile
+            label="Cost per chick"
+            value={costRow?.costPerChickFull != null ? formatRupeesExact(costRow.costPerChickFull) : "—"}
+            sub={costRow?.hatched ? "Grade A + B, with parent birds share" : "After the hatch result"}
+          />
+          <OverviewTile
+            label="Made per chick"
+            value={costRow?.marginPerChick != null ? formatRupeesExact(costRow.marginPerChick) : "—"}
+            sub="Sale price − cost"
+            tone={costRow?.marginPerChick == null ? undefined : costRow.marginPerChick >= 0 ? "text-green-700" : "text-red-600"}
           />
         </OverviewGroup>
       ) : null}

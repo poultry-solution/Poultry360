@@ -51,6 +51,8 @@ export interface BatchStatRow {
   costs: number;
   profit: number;
   costPerBird: number | null;
+  costPerKg: number | null;
+  profitIfSoldToday: number | null;
   profitPerBird: number | null;
 }
 

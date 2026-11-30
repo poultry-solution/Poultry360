@@ -32,6 +32,10 @@ export interface BatchStatRow {
   profit: number;
   costPerBird: number | null;
   profitPerBird: number | null;
+  /** Broilers: all costs ÷ kg of birds (weighed kg sold + birds alive × latest weight). */
+  costPerKg: number | null;
+  /** Running broilers with a market rate + weight: sales + birds in shed × rate − costs. */
+  profitIfSoldToday: number | null;
 }
 
 const CONCURRENCY = 6;
@@ -57,7 +61,7 @@ export async function getBatchStats(batches: ScopeBatch[], now = new Date()): Pr
   if (batches.length === 0) return [];
   const ids = batches.map((batch) => batch.id);
 
-  const [fcrResults, deaths, closureLeft, feed, sales, costs, weights] = await Promise.all([
+  const [fcrResults, deaths, closureLeft, feed, sales, costs, weights, birdKg, rates] = await Promise.all([
     mapLimited(batches, (batch) => calculateFarmerBatchFcr(batch.id, now)),
     prisma.mortality.groupBy({
       by: ["batchId"],
@@ -78,6 +82,8 @@ export async function getBatchStats(batches: ScopeBatch[], now = new Date()): Pr
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       distinct: ["batchId"],
     }),
+    prisma.sale.groupBy({ by: ["batchId"], where: { batchId: { in: ids }, itemType: "Chicken_Meat" }, _sum: { weight: true } }),
+    prisma.batch.findMany({ where: { id: { in: ids } }, select: { id: true, marketRatePerKg: true } }),
   ]);
 
   const deathsBy = new Map(deaths.map((row) => [row.batchId, Number(row._sum.count ?? 0)]));
@@ -86,6 +92,8 @@ export async function getBatchStats(batches: ScopeBatch[], now = new Date()): Pr
   const salesBy = new Map(sales.map((row) => [row.batchId, Number(row._sum.amount ?? 0)]));
   const costsBy = new Map(costs.map((row) => [row.batchId, Number(row._sum.amount ?? 0)]));
   const weightBy = new Map(weights.map((row) => [row.batchId, Number(row.avgWeight)]));
+  const rateBy = new Map(rates.map((row) => [row.id, row.marketRatePerKg == null ? null : Number(row.marketRatePerKg)]));
+  const soldKgBy = new Map(birdKg.map((row) => [row.batchId as string, Number(row._sum.weight ?? 0)]));
 
   return batches.map((batch, index) => {
     const fcr = fcrResults[index];
@@ -99,6 +107,17 @@ export async function getBatchStats(batches: ScopeBatch[], now = new Date()): Pr
     const batchSales = salesBy.get(batch.id) ?? 0;
     const batchCosts = costsBy.get(batch.id) ?? 0;
     const profit = batchSales - batchCosts;
+    // Same rule as the Bird cost tab. A running batch needs a weight for the birds in the shed.
+    const latestWeight = weightBy.get(batch.id);
+    const birdKgTotal =
+      (soldKgBy.get(batch.id) ?? 0) + (alive > 0 ? (latestWeight != null ? alive * latestWeight : NaN) : 0);
+    const costPerKg =
+      batch.batchType === "BROILER" && Number.isFinite(birdKgTotal) && birdKgTotal > 0 ? round(batchCosts / birdKgTotal) : null;
+    const rate = rateBy.get(batch.id) ?? null;
+    const profitIfSoldToday =
+      batch.batchType === "BROILER" && batch.status === BatchStatus.ACTIVE && alive > 0 && rate != null && rate > 0 && latestWeight != null
+        ? round(profit + alive * latestWeight * rate)
+        : null;
     return {
       id: batch.id,
       batchNumber: batch.batchNumber,
@@ -126,6 +145,8 @@ export async function getBatchStats(batches: ScopeBatch[], now = new Date()): Pr
       profit: round(profit),
       costPerBird: batch.initialChicks > 0 ? round(batchCosts / batch.initialChicks) : null,
       profitPerBird: batch.initialChicks > 0 ? round(profit / batch.initialChicks) : null,
+      costPerKg,
+      profitIfSoldToday,
     };
   });
 }

@@ -54,6 +54,7 @@ function columnsFor(type: FarmerReportType, format: Format, groupBy: FarmerAnaly
         { label: "Sales", value: (r) => money(r.sales) },
         { label: "Costs", value: (r) => money(r.costs) },
         { label: "Profit", value: (r) => money(r.profit) },
+        { label: "Cost per kg", value: (r) => money(r.costPerKg) },
         { label: "Cost per bird", value: (r) => money(r.costPerBird) },
       ];
     case "sales":

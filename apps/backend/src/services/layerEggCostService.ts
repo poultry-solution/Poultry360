@@ -12,16 +12,30 @@ import { naturalDeathWhere } from "./farmerAnalytics/scope";
  * - Flock cost = chick/pullet cost + every other cost before the first egg day.
  * - Running costs = costs from the first egg day on, without chick cost.
  * - Eggs = all egg types laid (cracked eggs are sold too).
+ * - The flock cost (minus what the spent hens will sell for) is spread evenly over
+ *   the laying days, from the first egg day to the planned sell age (default 80
+ *   weeks). So early eggs do not carry the whole hen cost. When the batch is closed,
+ *   the final number uses the real laying days and the real hen sales.
  * - Every date is a Nepal day; months are Nepali (BS) months, weeks run Sunday to Saturday.
  */
 
 export const EGGS_PER_TRAY = 30;
+export const DEFAULT_LAYER_SELL_AGE_WEEKS = 80;
+export const MIN_LAYER_SELL_AGE_WEEKS = 30;
+export const MAX_LAYER_SELL_AGE_WEEKS = 120;
 const CHICK_NAMES = new Set(["chicks", "hatchery"]);
 const GROUPS = ["Feed", "Chicks", "Medicine", "Labour", "Electricity", "Equipment", "Other"] as const;
 type Group = (typeof GROUPS)[number];
 
 export type EggCostInput = {
-  batch: { startDate: Date; endDate: Date | null; status: BatchStatus | string; initialChicks: number };
+  batch: {
+    startDate: Date;
+    endDate: Date | null;
+    status: BatchStatus | string;
+    initialChicks: number;
+    plannedSellAgeWeeks?: number | null;
+    expectedSpentBirdValue?: number | null;
+  };
   expenses: Array<{ date: Date; amount: number; category: string | null }>;
   eggs: Array<{ date: Date; count: number; eggTypeId: string }>;
   eggSales: Array<{
@@ -37,6 +51,8 @@ export type EggCostInput = {
   feed: Array<{ date: Date; quantityKg: number }>;
   stock: Array<{ eggTypeId: string; quantity: number }>;
   eggTypes: Array<{ id: string; name: string }>;
+  /** Money from sales that are not eggs or hens (manure, sacks…). */
+  otherSalesMoney?: number;
 };
 
 export function costGroupOf(category: string | null | undefined): Group {
@@ -67,6 +83,8 @@ type DayRow = {
   eggs: number;
   running: number;
   flock: number;
+  /** Part of the flock cost given to this day (laying days only). */
+  share: number;
   chicks: number;
   feedKg: number;
   eggsSold: number;
@@ -80,6 +98,7 @@ const emptyDay = (): DayRow => ({
   eggs: 0,
   running: 0,
   flock: 0,
+  share: 0,
   chicks: 0,
   feedKg: 0,
   eggsSold: 0,
@@ -147,6 +166,39 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
     if (kg > 0) day(toNepalDayKey(row.date)).feedKg += kg;
   }
 
+  // ---- Flock cost spread over the laying days (estimate)
+  const sellAgeWeeks = batch.plannedSellAgeWeeks ?? DEFAULT_LAYER_SELL_AGE_WEEKS;
+  const expectedSpent = Math.max(0, Number(batch.expectedSpentBirdValue ?? 0));
+  // Closed batch: the real hen sales and real laying days replace the guesses,
+  // so every month shows its final full cost.
+  const realHenMoney = input.henSales.reduce((s, h) => s + Number(h.amount || 0), 0);
+  const depreciable = Math.max(0, flockCost - (closed ? realHenMoney : expectedSpent));
+  const plannedEndDay = addDays(startDay, sellAgeWeeks * 7);
+  const warnings: string[] = [];
+  let spreadDays = 0;
+  let perDay = 0;
+  let countedSoFar = 0;
+  if (layingStartDay) {
+    const layStart = dayNumber(layingStartDay);
+    const last = dayNumber(endDay);
+    spreadDays = closed ? last - layStart + 1 : dayNumber(plannedEndDay) - layStart;
+    if (spreadDays <= 0) {
+      spreadDays = Math.max(1, last - layStart + 1);
+      if (!closed) warnings.push("The sell age is before laying started. Please change the sell age.");
+    }
+    perDay = depreciable / spreadDays;
+    for (let n = layStart; n <= last && n < layStart + spreadDays; n++) {
+      day(dayKeyFromNumber(n)).share += perDay;
+      countedSoFar += perDay;
+    }
+    if (!closed && last >= layStart + spreadDays) {
+      warnings.push(`The flock is older than the sell age (${sellAgeWeeks} weeks), so the hen cost is fully counted. Change the sell age if you keep the hens longer.`);
+    }
+  }
+  if (batch.plannedSellAgeWeeks == null && !closed && layingStartDay) {
+    warnings.push(`We used a sell age of ${DEFAULT_LAYER_SELL_AGE_WEEKS} weeks. Change it if you will sell the hens at another age.`);
+  }
+
   // ---- Egg sales: money per type after any bill discount
   const soldByType = new Map<string, { qty: number; money: number }>();
   for (const sale of input.eggSales) {
@@ -199,6 +251,7 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
     let eggs = 0;
     let running = 0;
     let flock = 0;
+    let share = 0;
     let feedKg = 0;
     let eggsSold = 0;
     let eggMoney = 0;
@@ -214,6 +267,7 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
       eggs += r.eggs;
       running += r.running;
       flock += r.flock;
+      share += r.share;
       eggsSold += r.eggsSold;
       eggMoney += r.eggMoney;
       henMoney += r.henMoney;
@@ -237,6 +291,7 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
       }
     }
     const runningPerEgg = div(running, eggs);
+    const fullPerEgg = div(running + share, eggs);
     const salePrice = div(eggMoney, eggsSold);
     const priceForMargin = salePrice ?? wholeSalePrice;
     const costBase = includeFlock ? running + flock : running;
@@ -275,6 +330,10 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
       marginPerEgg: priceForMargin != null && runningPerEgg != null ? r2(priceForMargin - runningPerEgg) : null,
       marginUsesBatchPrice: salePrice == null && wholeSalePrice != null,
       breakEvenPerTray: runningPerEgg != null ? Math.round(runningPerEgg * EGGS_PER_TRAY) : null,
+      henShare: round(share),
+      fullPerEgg: r2(fullPerEgg),
+      fullBreakEvenPerTray: fullPerEgg != null ? Math.round(fullPerEgg * EGGS_PER_TRAY) : null,
+      fullMarginPerEgg: priceForMargin != null && fullPerEgg != null ? r2(priceForMargin - fullPerEgg) : null,
       layingPercent: layingPercent(eggsOnEggDays, henDaysEgg),
       costPerHenDay: r2(div(running, henDaysAll)),
       breakdown,
@@ -347,6 +406,7 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
         salePrice: s.salePrice,
         marginPerEgg: s.salePrice != null && s.runningPerEgg != null ? r2(s.salePrice - s.runningPerEgg) : null,
         cumulativeFullPerEgg: r2(div(cumulativeCost, cumulativeEggs)),
+        fullPerEgg: s.fullPerEgg,
         net: round(s.eggMoney + s.henMoney - s.runningCost),
       });
       start = next;
@@ -371,6 +431,35 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
     for (let i = 0; i < months; i++) start = nextMonthStart(start);
     return { reason: "ok" as const, monthStart: start, months };
   })();
+
+  // ---- Where we stand (Profit & Loss / Overview).
+  // Running: sales − running costs − the part of the hen cost used so far (the same
+  // spread as full cost per egg), so the hens' cost is not all charged to the first
+  // months. Hen money already counts inside "expected old hen money" when the farmer
+  // set one, so it is added only when that is 0. Closed: plain sales − all costs.
+  const otherMoney = Math.max(0, Number(input.otherSalesMoney ?? 0));
+  const henMoneyCounted = closed || expectedSpent <= 0;
+  const henCostUsed = closed ? depreciable : countedSoFar;
+  const fairProfit = closed
+    ? totalEggMoney + totalHenMoney + otherMoney - totalCost
+    : totalEggMoney + (henMoneyCounted ? totalHenMoney : 0) + otherMoney - totalRunning - henCostUsed;
+  const layDaysSoFar = dayNumber(endDay) - dayNumber(layingStartDay) + 1;
+  const standing = {
+    final: closed,
+    eggMoney: round(totalEggMoney),
+    henMoney: round(totalHenMoney),
+    henMoneyCounted,
+    otherMoney: round(otherMoney),
+    runningCost: round(totalRunning),
+    flockCost: round(flockCost),
+    henCostUsed: round(henCostUsed),
+    henCostLeft: closed ? 0 : round(Math.max(0, depreciable - countedSoFar)),
+    fairProfit: round(fairProfit),
+    layWeeksSoFar: r1(layDaysSoFar / 7),
+    spreadWeeks: r1(spreadDays / 7),
+    settingsDefault: batch.plannedSellAgeWeeks == null && batch.expectedSpentBirdValue == null,
+    profitPerTray: r2(div(fairProfit * EGGS_PER_TRAY, totalEggs)),
+  };
 
   // ---- Prices by egg type and the worth of eggs in stock
   const stockBy = new Map(input.stock.map((s) => [s.eggTypeId, Number(s.quantity || 0)]));
@@ -415,11 +504,31 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
     full: {
       totalCost: round(totalCost),
       totalEggs,
-      fullPerEgg: r2(div(totalCost, totalEggs)),
+      // Estimate: running costs + the hen cost share of the days so far.
+      fullPerEgg: whole.fullPerEgg,
+      // Old way (every cost so far ÷ every egg so far), kept only to compare.
+      allCostSoFarPerEgg: r2(div(totalCost, totalEggs)),
+      // Final: real laying days and real hen sales (same as all costs − hen sales ÷ eggs).
       finalPerEgg: closed ? r2(div(totalCost - totalHenMoney, totalEggs)) : null,
-      fullBreakEvenPerTray: Math.round((totalCost / totalEggs) * EGGS_PER_TRAY),
+      fullBreakEvenPerTray: whole.fullBreakEvenPerTray ?? 0,
       eggsPerHen: r1(div(totalEggs, batch.initialChicks)),
     },
+    flock: {
+      settings: {
+        plannedSellAgeWeeks: sellAgeWeeks,
+        expectedSpentBirdValue: round(expectedSpent),
+        isDefault: batch.plannedSellAgeWeeks == null,
+      },
+      plannedEndDay,
+      flockCost: round(flockCost),
+      depreciable: round(depreciable),
+      perDay: r2(perDay),
+      perWeek: round(perDay * 7),
+      spreadWeeks: r1(spreadDays / 7),
+      countedSoFar: round(countedSoFar),
+      remaining: round(Math.max(0, depreciable - countedSoFar)),
+    },
+    warnings,
     payback: {
       flockCost: round(flockCost),
       chicks: round(chickCost),
@@ -430,6 +539,7 @@ export function assembleEggCost(input: EggCostInput, now: Date = new Date()) {
       extraProfit: paidBack ? round(recovered - flockCost) : 0,
       expected,
     },
+    standing,
     prices: {
       averagePrice: r2(wholeSalePrice),
       byType,
@@ -447,10 +557,12 @@ export async function loadEggCostInput(batch: {
   endDate: Date | null;
   status: BatchStatus;
   initialChicks: number;
+  plannedSellAgeWeeks?: number | null;
+  expectedSpentBirdValue?: unknown;
   farm: { ownerId: string };
 }): Promise<EggCostInput> {
   const batchId = batch.id;
-  const [expenses, eggs, eggSales, henSales, deaths, feed, stock, eggTypes] = await Promise.all([
+  const [expenses, eggs, eggSales, henSales, deaths, feed, stock, eggTypes, otherSales] = await Promise.all([
     prisma.expense.findMany({ where: { batchId }, select: { date: true, amount: true, category: { select: { name: true } } } }),
     prisma.eggProductionEntry.findMany({
       where: { eggProduction: { batchId } },
@@ -472,9 +584,17 @@ export async function loadEggCostInput(batch: {
     prisma.feedConsumption.findMany({ where: { batchId }, select: { date: true, quantityKg: true } }),
     prisma.batchEggInventory.findMany({ where: { batchId }, select: { eggTypeId: true, quantity: true } }),
     prisma.eggType.findMany({ where: { userId: batch.farm.ownerId }, select: { id: true, name: true } }),
+    prisma.sale.aggregate({ where: { batchId, itemType: { notIn: ["EGGS", "Chicken_Meat"] } }, _sum: { amount: true } }),
   ]);
   return {
-    batch,
+    batch: {
+      startDate: batch.startDate,
+      endDate: batch.endDate,
+      status: batch.status,
+      initialChicks: batch.initialChicks,
+      plannedSellAgeWeeks: batch.plannedSellAgeWeeks ?? null,
+      expectedSpentBirdValue: batch.expectedSpentBirdValue == null ? null : Number(batch.expectedSpentBirdValue),
+    },
     expenses: expenses.map((e) => ({ date: e.date, amount: Number(e.amount), category: e.category?.name ?? null })),
     eggs: eggs.map((e) => ({ date: e.eggProduction.date, count: e.count, eggTypeId: e.eggTypeId })),
     eggSales: eggSales.map((s) => ({
@@ -490,5 +610,31 @@ export async function loadEggCostInput(batch: {
     feed: feed.map((f) => ({ date: f.date, quantityKg: Number(f.quantityKg ?? 0) })),
     stock,
     eggTypes,
+    otherSalesMoney: Number(otherSales._sum.amount ?? 0),
   };
+}
+
+/** Checks and saves the egg cost settings of one layer batch. Returns an error text or null. */
+export function parseEggCostSettings(body: { plannedSellAgeWeeks?: unknown; expectedSpentBirdValue?: unknown }) {
+  const data: { plannedSellAgeWeeks?: number | null; expectedSpentBirdValue?: number | null } = {};
+  if (body.plannedSellAgeWeeks !== undefined) {
+    if (body.plannedSellAgeWeeks === null || body.plannedSellAgeWeeks === "") data.plannedSellAgeWeeks = null;
+    else {
+      const w = Number(body.plannedSellAgeWeeks);
+      if (!Number.isInteger(w) || w < MIN_LAYER_SELL_AGE_WEEKS || w > MAX_LAYER_SELL_AGE_WEEKS) {
+        return { error: `Sell age must be a whole number of weeks from ${MIN_LAYER_SELL_AGE_WEEKS} to ${MAX_LAYER_SELL_AGE_WEEKS}.` };
+      }
+      data.plannedSellAgeWeeks = w;
+    }
+  }
+  if (body.expectedSpentBirdValue !== undefined) {
+    if (body.expectedSpentBirdValue === null || body.expectedSpentBirdValue === "") data.expectedSpentBirdValue = null;
+    else {
+      const v = Number(body.expectedSpentBirdValue);
+      if (!Number.isFinite(v) || v < 0 || v > 1e11) return { error: "Hen sale money must be 0 or more." };
+      data.expectedSpentBirdValue = Math.round(v * 100) / 100;
+    }
+  }
+  if (Object.keys(data).length === 0) return { error: "Nothing to change." };
+  return { data };
 }

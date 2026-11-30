@@ -988,6 +988,10 @@ export async function addHatcheryExpense(req: Request, res: Response) {
       where: { id: batchId, hatcheryOwnerId: ownerId },
     });
     if (!batch) return res.status(404).json({ error: "Batch not found" });
+    // A closed batch has its final cost per chick; new costs would change it.
+    if (batch.status === HatcheryBatchStatus.CLOSED) {
+      return res.status(400).json({ error: "This batch is closed. Reopen the batch to add costs." });
+    }
 
     let expense;
 

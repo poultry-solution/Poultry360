@@ -6,6 +6,7 @@ import { SegmentedToggle } from "@/components/charts/chartKit";
 import { useGetBatchEggCost } from "@/fetchers/batches/batchQueries";
 import {
   BreakdownCard,
+  EggCostSettings,
   EggCostTiles,
   FlockCard,
   HowWeCount,
@@ -99,6 +100,11 @@ export function EggCostTab({ batchId, onGoToEggs }: EggCostTabProps) {
         <p className="text-xs text-gray-500">No eggs entered this month yet, so this starts on {isWhole ? "the whole batch" : "last month"}.</p>
       ) : null}
 
+      <EggCostSettings
+        key={`${ok.flock.settings.plannedSellAgeWeeks}-${ok.flock.settings.expectedSpentBirdValue}`}
+        batchId={batchId}
+        view={ok}
+      />
       <EggCostTiles view={ok} period={chosen} unit={unit} />
       <PaybackCard view={ok} />
 

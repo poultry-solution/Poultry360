@@ -96,14 +96,50 @@ export const getEggProductionByBatch = async (
       where.date = rangeResult.filter;
     }
 
+    const include = {
+      entries: {
+        include: { eggType: { select: { id: true, name: true, code: true } } },
+      },
+    };
+
+    // Optional paging (?page=1&limit=10). Without `page` the reply is exactly as before
+    // (every record), so other callers do not change. With it: one page of rows plus
+    // totals of ALL matching records, so the totals row never depends on the page.
+    if (req.query.page !== undefined) {
+      const page = Number(req.query.page);
+      const limit = req.query.limit === undefined ? 10 : Number(req.query.limit);
+      if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        return res.status(400).json({ message: "page must be 1 or more and limit between 1 and 100" });
+      }
+      const [total, rows, byType] = await Promise.all([
+        prisma.eggProduction.count({ where }),
+        prisma.eggProduction.findMany({
+          where,
+          // id breaks ties so rows never jump between pages.
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * limit,
+          take: limit,
+          include,
+        }),
+        prisma.eggProductionEntry.groupBy({
+          by: ["eggTypeId"],
+          where: { eggProduction: where },
+          _sum: { count: true },
+        }),
+      ]);
+      const totalsByType = byType.map((row) => ({ eggTypeId: row.eggTypeId, count: Number(row._sum.count ?? 0) }));
+      return res.json({
+        success: true,
+        data: rows,
+        pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+        totals: { byType: totalsByType, total: totalsByType.reduce((s, r) => s + r.count, 0) },
+      });
+    }
+
     const records = await prisma.eggProduction.findMany({
       where,
       orderBy: { date: "desc" },
-      include: {
-        entries: {
-          include: { eggType: { select: { id: true, name: true, code: true } } },
-        },
-      },
+      include,
     });
 
     return res.json({

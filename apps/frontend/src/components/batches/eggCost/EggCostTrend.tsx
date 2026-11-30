@@ -103,8 +103,8 @@ export function EggCostTrend({ monthly, weekly, unit, closed }: { monthly: EggCo
               <th className="px-2 py-2 text-right font-medium">Feed / egg</th>
               <th className="px-2 py-2 text-right font-medium">Sale price</th>
               <th className="px-2 py-2 text-right font-medium">Margin</th>
-              <th className="px-2 py-2 text-right font-medium" title="All costs incl. hens ÷ all eggs, up to the end of this period">
-                Full cost so far
+              <th className="px-2 py-2 text-right font-medium" title="Running cost + hen cost share of these days ÷ eggs">
+                Full cost {unitLabel(unit)}
               </th>
             </tr>
           </thead>
@@ -127,7 +127,7 @@ export function EggCostTrend({ monthly, weekly, unit, closed }: { monthly: EggCo
                   <td className={`px-2 py-2 text-right font-medium ${margin == null ? "text-gray-400" : margin > 0 ? "text-green-600" : margin < 0 ? "text-red-600" : ""}`}>
                     {signedUnitMoney(margin, unit)}
                   </td>
-                  <td className="px-2 py-2 text-right text-gray-600">{unitMoney(row.cumulativeFullPerEgg, unit)}</td>
+                  <td className="px-2 py-2 text-right text-gray-600">{unitMoney(row.fullPerEgg, unit)}</td>
                 </tr>
               );
             })}
