@@ -226,12 +226,32 @@ export default function AdminLandingReviewsPage() {
                 rows.map((review) => (
                   <TableRow key={review.id}>
                     <TableCell>
-                      <div className="font-medium">
-                        {review.name || (
-                          <span className="italic text-muted-foreground">
-                            Anonymous
-                          </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">
+                          {review.name || (
+                            <span className="italic text-muted-foreground">
+                              Anonymous
+                            </span>
+                          )}
+                        </span>
+                        {review.staffUserId && (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-200 bg-amber-50 text-amber-800"
+                          >
+                            Staff
+                          </Badge>
                         )}
+                        {review.source === "POPUP" &&
+                          review.userId &&
+                          !review.staffUserId && (
+                            <Badge
+                              variant="outline"
+                              className="border-slate-200 bg-slate-50 text-slate-700"
+                            >
+                              Owner
+                            </Badge>
+                          )}
                       </div>
                       {review.business && (
                         <div className="text-sm text-muted-foreground">
