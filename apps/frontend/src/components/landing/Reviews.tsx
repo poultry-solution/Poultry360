@@ -172,6 +172,14 @@ function ReviewCard({ review }: { review: LandingReview }) {
   );
 }
 
+const RATING_LABEL: Record<number, string> = {
+  1: "That's not good enough.",
+  2: "We'll do better.",
+  3: "Thanks — what should we fix?",
+  4: "Glad to hear it.",
+  5: "You made our day.",
+};
+
 function WriteReviewModal({
   open,
   onOpenChange,
@@ -181,32 +189,39 @@ function WriteReviewModal({
 }) {
   const { t } = useI18n();
   const createReview = useCreateLandingReview();
-  const [name, setName] = useState("");
-  const [business, setBusiness] = useState("");
-  const [address, setAddress] = useState("");
+  const [nameAndBusiness, setNameAndBusiness] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [stars, setStars] = useState(5);
+  const [stars, setStars] = useState(0);
+  const [hoveredStar, setHoveredStar] = useState(0);
   const [review, setReview] = useState("");
+
+  const displayedStar = hoveredStar || stars;
+  const ratingLabel = displayedStar >= 1 ? RATING_LABEL[displayedStar] : null;
+
+  const resetForm = () => {
+    setNameAndBusiness("");
+    setPhoneNumber("");
+    setStars(0);
+    setHoveredStar(0);
+    setReview("");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (stars < 1) {
+      toast.error(t("landing.reviews.stars"));
+      return;
+    }
     try {
       await createReview.mutateAsync({
-        name: name.trim(),
-        business: business.trim(),
-        address: address.trim(),
+        name: nameAndBusiness.trim().slice(0, 100),
         phoneNumber: phoneNumber.trim(),
         stars,
         review: review.trim(),
       });
       toast.success(t("landing.reviews.submitSuccess"));
       onOpenChange(false);
-      setName("");
-      setBusiness("");
-      setAddress("");
-      setPhoneNumber("");
-      setStars(5);
-      setReview("");
+      resetForm();
     } catch {
       // Error already toasted by axios/backend
     }
@@ -219,101 +234,100 @@ function WriteReviewModal({
         showCloseButton
       >
         <DialogHeader>
-          <DialogTitle>{t("landing.reviews.modalTitle")}</DialogTitle>
+          <DialogTitle>How was Poultry360?</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+        <p className="text-sm text-muted-foreground">
+          Your honest words shape what we build next.
+        </p>
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="text-sm font-medium text-gray-700">
-              {t("landing.reviews.name")}
-            </label>
+            <div
+              className="flex justify-center gap-1"
+              role="radiogroup"
+              aria-label="Rate your experience"
+              onMouseLeave={() => setHoveredStar(0)}
+            >
+              {[1, 2, 3, 4, 5].map((value) => {
+                const active = value <= displayedStar;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setStars(value)}
+                    onMouseEnter={() => setHoveredStar(value)}
+                    onFocus={() => setHoveredStar(value)}
+                    onBlur={() => setHoveredStar(0)}
+                    aria-checked={value === stars}
+                    role="radio"
+                    className="rounded p-1 transition-transform duration-150 ease-out hover:-translate-y-0.5 focus:-translate-y-0.5 focus:outline-none"
+                  >
+                    <Star
+                      strokeWidth={1.25}
+                      className={`h-10 w-10 transition-colors duration-150 ${
+                        active ? "fill-primary text-primary" : "text-gray-300"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 h-5 text-center text-sm text-muted-foreground">
+              {ratingLabel ?? ""}
+            </p>
+          </div>
+
+          <label className="block">
+            <span className="text-sm font-medium text-gray-700">
+              Name or business
+            </span>
             <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t("landing.reviews.namePlaceholder")}
-              className="mt-1"
+              value={nameAndBusiness}
+              onChange={(e) => setNameAndBusiness(e.target.value)}
+              placeholder="Ram Thapa — Thapa Poultry"
+              className="mt-1.5 h-11"
               maxLength={100}
               required
             />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">
-              {t("landing.reviews.business")}
-            </label>
-            <Input
-              value={business}
-              onChange={(e) => setBusiness(e.target.value)}
-              placeholder={t("landing.reviews.businessPlaceholder")}
-              className="mt-1"
-              maxLength={150}
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">
-              {t("landing.reviews.address")}
-            </label>
-            <Input
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder={t("landing.reviews.addressPlaceholder")}
-              className="mt-1"
-              maxLength={150}
-              required
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">
-              {t("landing.reviews.phoneNumber")}
-            </label>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-gray-700">
+              Phone
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                (optional)
+              </span>
+            </span>
             <Input
               type="tel"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder={t("landing.reviews.phoneNumberPlaceholder")}
-              className="mt-1"
+              placeholder="98XXXXXXXX"
+              className="mt-1.5 h-11"
               maxLength={30}
-              required
             />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">
-              {t("landing.reviews.stars")}
-            </label>
-            <div className="flex gap-1 mt-2">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setStars(i)}
-                  className="p-1 rounded hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <Star
-                    className={`w-8 h-8 ${i <= stars ? "text-yellow-400 fill-current" : "text-gray-300"}`}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label className="text-sm font-medium text-gray-700">
-              {t("landing.reviews.review")}
-            </label>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-gray-700">
+              Your review
+            </span>
             <textarea
               value={review}
               onChange={(e) => setReview(e.target.value)}
-              placeholder={t("landing.reviews.reviewPlaceholder")}
-              className="mt-1 w-full min-h-[100px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              placeholder="What works. What doesn't. What you'd fix first."
+              className="mt-1.5 block min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
               minLength={10}
               maxLength={2000}
               required
             />
-          </div>
+          </label>
+
           <Button
             type="submit"
             className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-            disabled={createReview.isPending}
+            disabled={createReview.isPending || stars === 0}
           >
-            {createReview.isPending ? "..." : t("landing.reviews.submit")}
+            {createReview.isPending ? "Sending" : t("landing.reviews.submit")}
           </Button>
         </form>
       </DialogContent>

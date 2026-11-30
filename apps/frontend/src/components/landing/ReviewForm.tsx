@@ -45,7 +45,7 @@ export default function ReviewForm() {
     try {
       await createReview.mutateAsync({
         name: nameValue.slice(0, 100),
-        phoneNumber: phoneNumber.trim(),
+        phoneNumber: phoneNumber.trim() || undefined,
         stars,
         review: feedbackValue,
       });
@@ -168,7 +168,7 @@ export default function ReviewForm() {
                   <span className="text-sm font-medium text-foreground">
                     Phone
                     <span className="ml-1 text-xs font-normal text-muted-foreground">
-                      (private, for verification)
+                      (optional)
                     </span>
                   </span>
                   <Input
@@ -178,7 +178,6 @@ export default function ReviewForm() {
                     placeholder="98XXXXXXXX"
                     className="mt-1.5 h-11 border-border bg-background text-base placeholder:text-muted-foreground/60 focus-visible:border-primary focus-visible:ring-primary/20"
                     maxLength={30}
-                    required
                   />
                 </label>
                 <label className="block">

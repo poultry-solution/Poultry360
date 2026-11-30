@@ -57,8 +57,15 @@ export const createLandingReview = async (req: Request, res: Response): Promise<
       }
       addressValue = trimmed.length > 0 ? trimmed : null;
     }
-    if (!phoneNumber || typeof phoneNumber !== "string" || phoneNumber.trim().length === 0 || phoneNumber.trim().length > 30) {
-      return res.status(400).json({ success: false, message: "Phone number must be between 1 and 30 characters" });
+    // Phone is optional — label framed as "(optional)" so users don't feel
+    // interrogated; schema is nullable.
+    let phoneValue: string | null = null;
+    if (phoneNumber != null && typeof phoneNumber === "string") {
+      const trimmed = phoneNumber.trim();
+      if (trimmed.length > 30) {
+        return res.status(400).json({ success: false, message: "Phone number must be 30 characters or fewer" });
+      }
+      phoneValue = trimmed.length > 0 ? trimmed : null;
     }
     const starsNum = Number(stars);
     if (!Number.isInteger(starsNum) || starsNum < 1 || starsNum > 5) {
@@ -81,7 +88,7 @@ export const createLandingReview = async (req: Request, res: Response): Promise<
         name: name.trim(),
         business: businessValue,
         address: addressValue,
-        phoneNumber: phoneNumber.trim(),
+        phoneNumber: phoneValue,
         stars: starsNum,
         review: review.trim(),
         suggestions: suggestionsValue,
