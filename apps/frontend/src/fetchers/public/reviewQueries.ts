@@ -10,7 +10,7 @@ export interface CreateReviewBody {
   name: string;
   business?: string;
   address?: string;
-  phoneNumber: string;
+  phoneNumber?: string;
   stars: number;
   review: string;
   suggestions?: string;
