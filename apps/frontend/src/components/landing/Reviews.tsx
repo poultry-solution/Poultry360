@@ -135,7 +135,8 @@ export default function Reviews({
 }
 
 function ReviewCard({ review }: { review: LandingReview }) {
-  const initial = review.name.trim().charAt(0).toUpperCase() || "?";
+  const displayName = review.name?.trim() || "Poultry360 user";
+  const initial = displayName.charAt(0).toUpperCase() || "?";
   return (
     <div className="relative bg-white rounded-2xl p-8 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
       <div className="absolute -top-4 left-8">
@@ -158,11 +159,14 @@ function ReviewCard({ review }: { review: LandingReview }) {
         &ldquo;{review.review}&rdquo;
       </p>
       <div className="border-t border-gray-100 pt-4">
-        <h4 className="font-semibold text-gray-900">{review.name}</h4>
-        <p className="text-sm text-gray-600">
-          {review.business}
-          {review.address ? `, ${review.address}` : ""}
-        </p>
+        <h4 className="font-semibold text-gray-900">{displayName}</h4>
+        {(review.business || review.address) && (
+          <p className="text-sm text-gray-600">
+            {review.business || ""}
+            {review.business && review.address ? ", " : ""}
+            {review.address || ""}
+          </p>
+        )}
       </div>
     </div>
   );

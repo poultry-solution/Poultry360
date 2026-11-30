@@ -1,8 +1,9 @@
-import { LandingReviewStatus, Prisma } from "@prisma/client";
+import { LandingReviewSource, LandingReviewStatus, Prisma } from "@prisma/client";
 import { Request, Response } from "express";
 import prisma from "../utils/prisma";
 
 const statuses = new Set(Object.values(LandingReviewStatus));
+const sources = new Set(Object.values(LandingReviewSource));
 
 export const getLandingReviewsForAdmin = async (
   req: Request,
@@ -26,9 +27,20 @@ export const getLandingReviewsForAdmin = async (
       return res.status(400).json({ message: "Invalid review status" });
     }
 
+    const sourceValue =
+      typeof req.query.source === "string" && req.query.source.length > 0
+        ? req.query.source
+        : null;
+    if (sourceValue && !sources.has(sourceValue as LandingReviewSource)) {
+      return res.status(400).json({ message: "Invalid review source" });
+    }
+
     const where: Prisma.LandingReviewWhereInput = {
       status: statusValue as LandingReviewStatus,
     };
+    if (sourceValue) {
+      where.source = sourceValue as LandingReviewSource;
+    }
 
     if (search.length >= 2) {
       where.OR = [

@@ -19,6 +19,7 @@ export const getLandingReviews = async (req: Request, res: Response): Promise<an
         address: true,
         stars: true,
         review: true,
+        suggestions: true,
         createdAt: true,
       },
     });
@@ -29,19 +30,32 @@ export const getLandingReviews = async (req: Request, res: Response): Promise<an
   }
 };
 
-/** POST /public/reviews - Submit a review (no auth) */
+/** POST /public/reviews - Submit a review (no auth; shareable form, source=FORM) */
 export const createLandingReview = async (req: Request, res: Response): Promise<any> => {
   try {
-    const { name, business, address, phoneNumber, stars, review } = req.body;
+    const { name, business, address, phoneNumber, stars, review, suggestions } = req.body;
 
     if (!name || typeof name !== "string" || name.trim().length === 0 || name.trim().length > 100) {
       return res.status(400).json({ success: false, message: "Name must be between 1 and 100 characters" });
     }
-    if (!business || typeof business !== "string" || business.trim().length === 0 || business.trim().length > 150) {
-      return res.status(400).json({ success: false, message: "Business must be between 1 and 150 characters" });
+    // Business and address are both optional on the shareable form — it asks
+    // for a combined "name or business" field only. The homepage modal still
+    // sends both separately and continues to work.
+    let businessValue: string | null = null;
+    if (business != null && typeof business === "string") {
+      const trimmed = business.trim();
+      if (trimmed.length > 150) {
+        return res.status(400).json({ success: false, message: "Business must be 150 characters or fewer" });
+      }
+      businessValue = trimmed.length > 0 ? trimmed : null;
     }
-    if (!address || typeof address !== "string" || address.trim().length === 0 || address.trim().length > 150) {
-      return res.status(400).json({ success: false, message: "Address must be between 1 and 150 characters" });
+    let addressValue: string | null = null;
+    if (address != null && typeof address === "string") {
+      const trimmed = address.trim();
+      if (trimmed.length > 150) {
+        return res.status(400).json({ success: false, message: "Address must be 150 characters or fewer" });
+      }
+      addressValue = trimmed.length > 0 ? trimmed : null;
     }
     if (!phoneNumber || typeof phoneNumber !== "string" || phoneNumber.trim().length === 0 || phoneNumber.trim().length > 30) {
       return res.status(400).json({ success: false, message: "Phone number must be between 1 and 30 characters" });
@@ -53,15 +67,24 @@ export const createLandingReview = async (req: Request, res: Response): Promise<
     if (!review || typeof review !== "string" || review.trim().length < 10 || review.trim().length > 2000) {
       return res.status(400).json({ success: false, message: "Review must be between 10 and 2000 characters" });
     }
+    let suggestionsValue: string | null = null;
+    if (suggestions != null) {
+      if (typeof suggestions !== "string" || suggestions.trim().length > 2000) {
+        return res.status(400).json({ success: false, message: "Suggestions must be 2000 characters or fewer" });
+      }
+      const trimmed = suggestions.trim();
+      suggestionsValue = trimmed.length > 0 ? trimmed : null;
+    }
 
     const created = await prisma.landingReview.create({
       data: {
         name: name.trim(),
-        business: business.trim(),
-        address: address.trim(),
+        business: businessValue,
+        address: addressValue,
         phoneNumber: phoneNumber.trim(),
         stars: starsNum,
         review: review.trim(),
+        suggestions: suggestionsValue,
         status: LandingReviewStatus.PENDING,
       },
       select: {
@@ -71,6 +94,7 @@ export const createLandingReview = async (req: Request, res: Response): Promise<
         address: true,
         stars: true,
         review: true,
+        suggestions: true,
         createdAt: true,
       },
     });

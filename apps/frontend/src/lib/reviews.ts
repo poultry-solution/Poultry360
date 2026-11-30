@@ -1,10 +1,13 @@
 export interface LandingReview {
   id: string;
-  name: string;
-  business: string;
-  address: string;
+  // Nullable because reviews submitted via the authenticated in-app popup
+  // don't re-collect these profile fields.
+  name: string | null;
+  business: string | null;
+  address: string | null;
   stars: number;
   review: string;
+  suggestions: string | null;
   createdAt: string;
 }
 

@@ -8,11 +8,12 @@ export type { LandingReview } from "@/lib/reviews";
 
 export interface CreateReviewBody {
   name: string;
-  business: string;
-  address: string;
+  business?: string;
+  address?: string;
   phoneNumber: string;
   stars: number;
   review: string;
+  suggestions?: string;
 }
 
 interface ReviewsResponse {
