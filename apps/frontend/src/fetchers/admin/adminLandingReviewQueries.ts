@@ -3,15 +3,21 @@ import axiosInstance from "@/common/lib/axios";
 import { adminDashboardKeys } from "@/fetchers/admin/dashboardQueries";
 
 export type LandingReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type LandingReviewSource = "FORM" | "POPUP";
 
 export interface AdminLandingReview {
   id: string;
-  name: string;
-  business: string;
-  address: string;
-  phoneNumber: string;
+  name: string | null;
+  business: string | null;
+  address: string | null;
+  phoneNumber: string | null;
   stars: number;
   review: string;
+  suggestions: string | null;
+  problems: string | null;
+  source: LandingReviewSource;
+  userId: string | null;
+  staffUserId: string | null;
   status: LandingReviewStatus;
   reviewedAt: string | null;
   reviewedBy: string | null;
@@ -22,6 +28,7 @@ export interface AdminLandingReview {
 
 export interface AdminLandingReviewFilters {
   status: LandingReviewStatus;
+  source?: LandingReviewSource | "";
   search?: string;
   page?: number;
   limit?: number;

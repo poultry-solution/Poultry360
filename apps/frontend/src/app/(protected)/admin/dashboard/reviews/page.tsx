@@ -30,6 +30,7 @@ import {
 } from "@/common/components/ui/table";
 import { NEPAL_TIME_ZONE } from "@/common/lib/nepali-date";
 import {
+  type LandingReviewSource,
   type LandingReviewStatus,
   useAdminLandingReviews,
   useApproveLandingReview,
@@ -41,6 +42,13 @@ const statusOptions: Array<{ value: LandingReviewStatus; label: string }> = [
   { value: "PENDING", label: "Pending" },
   { value: "APPROVED", label: "Approved" },
   { value: "REJECTED", label: "Rejected" },
+];
+
+type SourceFilter = LandingReviewSource | "ALL";
+const sourceOptions: Array<{ value: SourceFilter; label: string }> = [
+  { value: "ALL", label: "All sources" },
+  { value: "FORM", label: "Shareable form" },
+  { value: "POPUP", label: "In-app popup" },
 ];
 
 function StatusBadge({ status }: { status: LandingReviewStatus }) {
@@ -63,10 +71,12 @@ function StatusBadge({ status }: { status: LandingReviewStatus }) {
 
 export default function AdminLandingReviewsPage() {
   const [status, setStatus] = useState<LandingReviewStatus>("PENDING");
+  const [source, setSource] = useState<SourceFilter>("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const reviewsQuery = useAdminLandingReviews({
     status,
+    source: source === "ALL" ? "" : source,
     search,
     page,
     limit: 20,
@@ -123,7 +133,7 @@ export default function AdminLandingReviewsPage() {
             publicly.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-[220px_1fr_auto]">
+        <CardContent className="grid gap-3 md:grid-cols-[220px_200px_1fr_auto]">
           <Select
             value={status}
             onValueChange={(value) => {
@@ -136,6 +146,24 @@ export default function AdminLandingReviewsPage() {
             </SelectTrigger>
             <SelectContent>
               {statusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={source}
+            onValueChange={(value) => {
+              setSource(value as SourceFilter);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Source" />
+            </SelectTrigger>
+            <SelectContent>
+              {sourceOptions.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
                 </SelectItem>
@@ -176,6 +204,7 @@ export default function AdminLandingReviewsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Customer</TableHead>
+                <TableHead>Source</TableHead>
                 <TableHead>Rating</TableHead>
                 <TableHead className="min-w-[320px]">Review</TableHead>
                 <TableHead>Status</TableHead>
@@ -187,7 +216,7 @@ export default function AdminLandingReviewsPage() {
               {rows.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={6}
+                    colSpan={7}
                     className="py-8 text-center text-muted-foreground"
                   >
                     No reviews found.
@@ -197,14 +226,38 @@ export default function AdminLandingReviewsPage() {
                 rows.map((review) => (
                   <TableRow key={review.id}>
                     <TableCell>
-                      <div className="font-medium">{review.name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {review.business}
+                      <div className="font-medium">
+                        {review.name || (
+                          <span className="italic text-muted-foreground">
+                            Anonymous
+                          </span>
+                        )}
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {review.address}
-                      </div>
-                      <div className="mt-1 text-xs">{review.phoneNumber}</div>
+                      {review.business && (
+                        <div className="text-sm text-muted-foreground">
+                          {review.business}
+                        </div>
+                      )}
+                      {review.address && (
+                        <div className="text-xs text-muted-foreground">
+                          {review.address}
+                        </div>
+                      )}
+                      {review.phoneNumber && (
+                        <div className="mt-1 text-xs">{review.phoneNumber}</div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={
+                          review.source === "POPUP"
+                            ? "border-indigo-200 bg-indigo-50 text-indigo-800"
+                            : "border-sky-200 bg-sky-50 text-sky-800"
+                        }
+                      >
+                        {review.source === "POPUP" ? "Popup" : "Form"}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <div
@@ -223,6 +276,18 @@ export default function AdminLandingReviewsPage() {
                       <p className="whitespace-pre-wrap text-sm">
                         {review.review}
                       </p>
+                      {review.suggestions && (
+                        <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
+                          <span className="font-semibold">Suggestions:</span>{" "}
+                          {review.suggestions}
+                        </p>
+                      )}
+                      {review.problems && (
+                        <p className="mt-2 whitespace-pre-wrap text-xs text-rose-700">
+                          <span className="font-semibold">Problems:</span>{" "}
+                          {review.problems}
+                        </p>
+                      )}
                       {review.rejectionReason && (
                         <p className="mt-2 text-xs text-rose-600">
                           Reason: {review.rejectionReason}

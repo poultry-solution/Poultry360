@@ -6,6 +6,7 @@ import ListForSaleSection from "@/components/landing/ListForSaleSection";
 import Reviews from "@/components/landing/Reviews";
 import Contact from "@/components/landing/Contact";
 import Footer from "@/components/landing/Footer";
+import FeedbackPopup from "@/components/feedback/FeedbackPopup";
 import { getPublishedLandingReviews } from "@/lib/reviews";
 
 const siteUrl = "https://www.poultry360.org";
@@ -53,6 +54,7 @@ export default async function Home() {
         <Contact />
       </main>
       <Footer />
+      <FeedbackPopup />
     </div>
   );
 }

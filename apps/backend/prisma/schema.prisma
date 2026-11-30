@@ -281,6 +281,13 @@ model User {
   // Admin-gated onboarding approval (new users only)
   onboarding UserOnboardingPayment?
 
+  // Feedback popup state (see LandingReview).
+  // dismissedAt is reset after a cooldown window (popup reappears);
+  // submittedAt is set permanently once they leave a review via the popup.
+  feedbackPopupDismissedAt  DateTime?
+  feedbackReviewSubmittedAt DateTime?
+  landingReviews            LandingReview[] @relation("UserLandingReviews")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -2763,21 +2770,39 @@ model DealerProductUnitConversion {
 }
 
 // ==================== LANDING PAGE REVIEWS (PUBLIC) ====================
-// Submitted by anyone (no auth); phone stored but not shown on landing
+// Submitted anonymously via the public form (source=FORM) or by logged-in
+// users via the in-app feedback popup (source=POPUP). Phone stored but not
+// shown on landing.
 enum LandingReviewStatus {
   PENDING
   APPROVED
   REJECTED
 }
 
+enum LandingReviewSource {
+  FORM
+  POPUP
+}
+
 model LandingReview {
   id              String              @id @default(cuid())
-  name            String
-  business        String
-  address         String
-  phoneNumber     String // Stored for contact; not displayed on cards
+  // name/business/address/phoneNumber are nullable because the in-app popup
+  // submits without re-asking the logged-in user for their profile.
+  name            String?
+  business        String?
+  address         String?
+  phoneNumber     String?
   stars           Int // 1-5
   review          String              @db.Text
+  suggestions     String?             @db.Text
+  problems        String?             @db.Text // Only populated for low-rating popup submissions
+  source          LandingReviewSource @default(FORM)
+  // userId is always the owner account (the tenant). staffUserId is set when
+  // a staff member — not the owner — actually submitted via the popup.
+  userId          String?
+  user            User?               @relation("UserLandingReviews", fields: [userId], references: [id], onDelete: SetNull)
+  staffUserId     String?
+  staffUser       StaffUser?          @relation("StaffUserLandingReviews", fields: [staffUserId], references: [id], onDelete: SetNull)
   status          LandingReviewStatus @default(PENDING)
   reviewedAt      DateTime?
   reviewedBy      String?
@@ -2788,6 +2813,9 @@ model LandingReview {
 
   @@index([createdAt])
   @@index([status, createdAt])
+  @@index([source, createdAt])
+  @@index([userId])
+  @@index([staffUserId])
 }
 
 // ==================== LANDING PAGE CONTACT SUBMISSIONS (PUBLIC) ====================
@@ -2992,6 +3020,11 @@ model StaffUser {
   reminderRecipients   ReminderRecipient[]
   notifications        Notification[]
   pushSubscriptions    PushSubscription[]
+
+  // Feedback popup state is tracked per staff identity (not shared with owner).
+  feedbackPopupDismissedAt  DateTime?
+  feedbackReviewSubmittedAt DateTime?
+  landingReviews            LandingReview[] @relation("StaffUserLandingReviews")
 
   @@index([ownerId])
   @@index([ownerId, accountRole])
