@@ -40,6 +40,13 @@ export interface Reminder {
   dealerManualCompanyId?: string | null;
   dealerCustomer?: { id: string; name: string; phone: string | null; archivedAt: string | null } | null;
   dealerManualCompany?: { id: string; name: string; phone: string | null; archivedAt: string | null } | null;
+  /** Farmer: Sales Ledger party or supplier. Hatchery: supplier. */
+  farmerCustomerId?: string | null;
+  farmerSupplierId?: string | null;
+  hatcherySupplierId?: string | null;
+  farmerCustomer?: { id: string; name: string; phone: string | null } | null;
+  farmerSupplier?: { id: string; name: string; contact: string | null } | null;
+  hatcherySupplier?: { id: string; name: string; contact: string | null } | null;
   amount?: string | number | null;
   /** Dealer lists only: what they owe now (customer: they owe us; company: we owe them)
    *  and how much was paid since the reminder was made. */
@@ -59,6 +66,9 @@ export interface ReminderInput {
   hatcheryPartyId?: string | null;
   dealerCustomerId?: string | null;
   dealerManualCompanyId?: string | null;
+  farmerCustomerId?: string | null;
+  farmerSupplierId?: string | null;
+  hatcherySupplierId?: string | null;
   amount?: number | null;
   audience: ReminderAudience;
   notifyOwner?: boolean;

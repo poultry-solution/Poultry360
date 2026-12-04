@@ -72,6 +72,7 @@ export const REMINDER_EN = {
   parentBatch: "Parent batch",
   incubation: "Incubation",
   party: "Party",
+  supplier: "Supplier",
   pickOne: "Choose one",
   who: "Who gets an alert",
   pick: "Pick people",

@@ -27,6 +27,9 @@ import { useGetAllBatches } from "@/fetchers/batches/batchQueries";
 import { useHatcheryBatches } from "@/fetchers/hatchery/hatcheryBatchQueries";
 import { useIncubationBatches } from "@/fetchers/hatchery/hatcheryIncubationQueries";
 import { useHatcheryParties } from "@/fetchers/hatchery/hatcheryPartyQueries";
+import { useGetHatcherySuppliers } from "@/fetchers/hatchery/hatcherySupplierQueries";
+import { useGetCustomersForSalesPage } from "@/fetchers/sale/saleQueries";
+import { useGetAllDealers } from "@/fetchers/dealers/dealerQueries";
 import { useGetDealerCustomers } from "@/fetchers/dealer/dealerSaleQueries";
 import { useGetManualCompanies } from "@/fetchers/dealer/dealerManualCompanyQueries";
 import {
@@ -53,9 +56,13 @@ export type ReminderLinkDefaults = {
   hatcheryPartyId?: string | null;
   dealerCustomerId?: string | null;
   dealerManualCompanyId?: string | null;
+  farmerCustomerId?: string | null;
+  farmerSupplierId?: string | null;
+  hatcherySupplierId?: string | null;
 };
 
-type HatcheryLinkType = "none" | "batch" | "incubation" | "party";
+type FarmerLinkType = "none" | "batch" | "party" | "supplier";
+type HatcheryLinkType = "none" | "batch" | "incubation" | "party" | "supplier";
 type DealerLinkType = "none" | "customer" | "company";
 
 interface Props {
@@ -91,6 +98,7 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
   const [dateYmd, setDateYmd] = useState("");
   const [time, setTime] = useState("09:00");
   const [links, setLinks] = useState<ReminderLinkDefaults>({});
+  const [farmerType, setFarmerType] = useState<FarmerLinkType>("none");
   const [hatcheryType, setHatcheryType] = useState<HatcheryLinkType>("none");
   const [dealerType, setDealerType] = useState<DealerLinkType>("none");
   const [amount, setAmount] = useState("");
@@ -118,6 +126,9 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
           hatcheryPartyId: reminder.hatcheryPartyId,
           dealerCustomerId: reminder.dealerCustomerId ?? null,
           dealerManualCompanyId: reminder.dealerManualCompanyId ?? null,
+          farmerCustomerId: reminder.farmerCustomerId ?? null,
+          farmerSupplierId: reminder.farmerSupplierId ?? null,
+          hatcherySupplierId: reminder.hatcherySupplierId ?? null,
         }
       : {
           farmId: defaults?.farmId,
@@ -127,13 +138,27 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
           hatcheryPartyId: defaults?.hatcheryPartyId,
           dealerCustomerId: defaults?.dealerCustomerId,
           dealerManualCompanyId: defaults?.dealerManualCompanyId,
+          farmerCustomerId: defaults?.farmerCustomerId,
+          farmerSupplierId: defaults?.farmerSupplierId,
+          hatcherySupplierId: defaults?.hatcherySupplierId,
         };
     setLinks(l);
     setDealerType(l.dealerCustomerId ? "customer" : l.dealerManualCompanyId ? "company" : "none");
     const startAmount = reminder ? reminder.amount : defaults?.amount;
     setAmount(startAmount != null && Number(startAmount) > 0 ? String(Number(startAmount)) : "");
+    setFarmerType(
+      l.farmerCustomerId ? "party" : l.farmerSupplierId ? "supplier" : l.farmId || l.batchId ? "batch" : "none"
+    );
     setHatcheryType(
-      l.hatcheryBatchId ? "batch" : l.incubationId ? "incubation" : l.hatcheryPartyId ? "party" : "none"
+      l.hatcheryBatchId
+        ? "batch"
+        : l.incubationId
+          ? "incubation"
+          : l.hatcheryPartyId
+            ? "party"
+            : l.hatcherySupplierId
+              ? "supplier"
+              : "none"
     );
     setAudience(reminder?.audience ?? "ONLY_ME");
     setNotifyOwner(reminder ? reminder.notifyOwner : !isStaff);
@@ -148,7 +173,7 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
   // Hide an old error as soon as the form is changed.
   useEffect(() => {
     setError(null);
-  }, [title, dateYmd, time, links, hatcheryType, dealerType, amount, audience, notifyOwner, staffIds, repeat, everyDays, untilYmd]);
+  }, [title, dateYmd, time, links, farmerType, hatcheryType, dealerType, amount, audience, notifyOwner, staffIds, repeat, everyDays, untilYmd]);
 
   const people = peopleQuery.data;
   // Staff tagged earlier but now switched off still show, so they can be removed.
@@ -204,8 +229,12 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
     const body: ReminderInput = {
       title: title.trim(),
       reminderDate: iso,
-      farmId: module === "farmer" ? links.farmId || null : null,
-      batchId: module === "farmer" ? links.batchId || null : null,
+      farmId: module === "farmer" && farmerType === "batch" ? links.farmId || null : null,
+      batchId: module === "farmer" && farmerType === "batch" ? links.batchId || null : null,
+      farmerCustomerId: module === "farmer" && farmerType === "party" ? links.farmerCustomerId || null : null,
+      farmerSupplierId: module === "farmer" && farmerType === "supplier" ? links.farmerSupplierId || null : null,
+      hatcherySupplierId:
+        module === "hatchery" && hatcheryType === "supplier" ? links.hatcherySupplierId || null : null,
       hatcheryBatchId: module === "hatchery" && hatcheryType === "batch" ? links.hatcheryBatchId || null : null,
       incubationId: module === "hatchery" && hatcheryType === "incubation" ? links.incubationId || null : null,
       hatcheryPartyId: module === "hatchery" && hatcheryType === "party" ? links.hatcheryPartyId || null : null,
@@ -300,7 +329,16 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
           <div className="space-y-1.5">
             <Label>{tr("linkTo")}</Label>
             {module === "farmer" ? (
-              <FarmerLinkFields tr={tr} links={links} setLinks={setLinks} />
+              <FarmerLinkFields
+                tr={tr}
+                links={links}
+                setLinks={setLinks}
+                type={farmerType}
+                setType={setFarmerType}
+                fixedName={
+                  reminder ? reminder.farmerCustomer?.name ?? reminder.farmerSupplier?.name : defaults?.linkName
+                }
+              />
             ) : module === "dealer" ? (
               <DealerLinkFields
                 tr={tr}
@@ -328,6 +366,9 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
                 setLinks={setLinks}
                 type={hatcheryType}
                 setType={setHatcheryType}
+                fixedName={
+                  reminder ? reminder.hatcheryParty?.name ?? reminder.hatcherySupplier?.name : defaults?.linkName
+                }
               />
             )}
           </div>
@@ -481,51 +522,110 @@ function PersonCheck({
 
 type Tr = ReturnType<typeof useReminderText>;
 
+/** Farmer: link to a farm/batch, a Sales Ledger party, or a supplier. */
 function FarmerLinkFields({
   tr,
   links,
   setLinks,
+  type,
+  setType,
+  fixedName,
 }: {
   tr: Tr;
   links: ReminderLinkDefaults;
   setLinks: (l: ReminderLinkDefaults) => void;
+  type: FarmerLinkType;
+  setType: (t: FarmerLinkType) => void;
+  /** Name shown when the form was opened from that party's / supplier's page. */
+  fixedName?: string;
 }) {
   const { data: farmsResponse } = useGetUserFarms("all");
   const { data: batchesResponse } = useGetAllBatches();
+  // No page or limit = the whole party list.
+  const { data: customerData } = useGetCustomersForSalesPage(undefined, { enabled: type === "party" });
+  const { data: supplierData } = useGetAllDealers({ all: true }, { enabled: type === "supplier" });
   const farms: any[] = farmsResponse?.data || [];
   const batches: any[] = (batchesResponse?.data || []).filter(
     (b: any) => (b.status === "ACTIVE" || b.id === links.batchId) && (!links.farmId || b.farmId === links.farmId)
   );
 
+  const options = useMemo(() => {
+    if (type === "party") return ((customerData?.data ?? []) as any[]).map((c) => ({ id: c.id, label: c.name }));
+    if (type === "supplier") return ((supplierData?.data ?? []) as any[]).map((d) => ({ id: d.id, label: d.name }));
+    return [];
+  }, [type, customerData, supplierData]);
+
+  const current = type === "party" ? links.farmerCustomerId : type === "supplier" ? links.farmerSupplierId : null;
+  const showFixed = Boolean(current && fixedName && !options.some((o) => o.id === current));
+
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Select
-        value={links.farmId || NONE}
-        onValueChange={(v) => setLinks({ farmId: v === NONE ? null : v, batchId: null })}
-      >
-        <SelectTrigger className="bg-white"><SelectValue placeholder={tr("farm")} /></SelectTrigger>
-        <SelectContent className="bg-white">
-          <SelectItem value={NONE}>{tr("farm")}: {tr("none")}</SelectItem>
-          {farms.map((f) => (
-            <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
-        value={links.batchId || NONE}
-        onValueChange={(v) => {
-          const batch = batches.find((b) => b.id === v);
-          setLinks({ farmId: batch?.farmId ?? links.farmId ?? null, batchId: v === NONE ? null : v });
-        }}
-      >
-        <SelectTrigger className="bg-white"><SelectValue placeholder={tr("batch")} /></SelectTrigger>
-        <SelectContent className="bg-white">
-          <SelectItem value={NONE}>{tr("batch")}: {tr("none")}</SelectItem>
-          {batches.map((b) => (
-            <SelectItem key={b.id} value={b.id}>{b.batchNumber}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Select
+          value={type}
+          onValueChange={(v) => {
+            setType(v as FarmerLinkType);
+            setLinks({});
+          }}
+        >
+          <SelectTrigger className="bg-white"><SelectValue placeholder={tr("linkType")} /></SelectTrigger>
+          <SelectContent className="bg-white">
+            <SelectItem value="none">{tr("none")}</SelectItem>
+            <SelectItem value="batch">{tr("batch")}</SelectItem>
+            <SelectItem value="party">{tr("party")}</SelectItem>
+            <SelectItem value="supplier">{tr("supplier")}</SelectItem>
+          </SelectContent>
+        </Select>
+        {type === "party" || type === "supplier" ? (
+          <Select
+            value={current || NONE}
+            onValueChange={(v) => {
+              const id = v === NONE ? null : v;
+              setLinks(type === "party" ? { farmerCustomerId: id } : { farmerSupplierId: id });
+            }}
+          >
+            <SelectTrigger className="bg-white"><SelectValue placeholder={tr("pickOne")} /></SelectTrigger>
+            <SelectContent className="bg-white">
+              <SelectItem value={NONE}>{tr("pickOne")}</SelectItem>
+              {showFixed ? <SelectItem value={current!}>{fixedName}</SelectItem> : null}
+              {options.map((o) => (
+                <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+      </div>
+      {type === "batch" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Select
+            value={links.farmId || NONE}
+            onValueChange={(v) => setLinks({ farmId: v === NONE ? null : v, batchId: null })}
+          >
+            <SelectTrigger className="bg-white"><SelectValue placeholder={tr("farm")} /></SelectTrigger>
+            <SelectContent className="bg-white">
+              <SelectItem value={NONE}>{tr("farm")}: {tr("none")}</SelectItem>
+              {farms.map((f) => (
+                <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={links.batchId || NONE}
+            onValueChange={(v) => {
+              const batch = batches.find((b) => b.id === v);
+              setLinks({ farmId: batch?.farmId ?? links.farmId ?? null, batchId: v === NONE ? null : v });
+            }}
+          >
+            <SelectTrigger className="bg-white"><SelectValue placeholder={tr("batch")} /></SelectTrigger>
+            <SelectContent className="bg-white">
+              <SelectItem value={NONE}>{tr("batch")}: {tr("none")}</SelectItem>
+              {batches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>{b.batchNumber}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -536,18 +636,22 @@ function HatcheryLinkFields({
   setLinks,
   type,
   setType,
+  fixedName,
 }: {
   tr: Tr;
   links: ReminderLinkDefaults;
   setLinks: (l: ReminderLinkDefaults) => void;
   type: HatcheryLinkType;
   setType: (t: HatcheryLinkType) => void;
+  /** Name shown when the form was opened from that party's / supplier's page. */
+  fixedName?: string;
 }) {
   const { data: batchData } = useHatcheryBatches({ type: "PARENT_FLOCK", limit: 200 });
   const { data: incubationData } = useIncubationBatches({ limit: 200 });
   const { data: partyData } = useHatcheryParties(undefined, 1, 200);
+  const { data: supplierData } = useGetHatcherySuppliers({ page: 1, limit: 200 });
 
-  const options = useMemo(() => {
+  const options = useMemo((): { id: string; label: string }[] => {
     if (type === "batch") {
       return (batchData?.batches ?? [])
         .filter((b: any) => b.status === "ACTIVE" || b.id === links.hatcheryBatchId)
@@ -561,17 +665,32 @@ function HatcheryLinkFields({
     if (type === "party") {
       return (partyData?.parties ?? []).map((p: any) => ({ id: p.id, label: p.name }));
     }
+    if (type === "supplier") {
+      return (supplierData?.data ?? []).map((s: any) => ({ id: s.id, label: s.name }));
+    }
     return [];
-  }, [type, batchData, incubationData, partyData, links.hatcheryBatchId, links.incubationId]);
+  }, [type, batchData, incubationData, partyData, supplierData, links.hatcheryBatchId, links.incubationId]);
 
   const current =
-    type === "batch" ? links.hatcheryBatchId : type === "incubation" ? links.incubationId : type === "party" ? links.hatcheryPartyId : null;
+    type === "batch"
+      ? links.hatcheryBatchId
+      : type === "incubation"
+        ? links.incubationId
+        : type === "party"
+          ? links.hatcheryPartyId
+          : type === "supplier"
+            ? links.hatcherySupplierId
+            : null;
+  // Keep a page-given party or supplier visible even when it is not in the loaded list.
+  const showFixed =
+    (type === "party" || type === "supplier") && Boolean(current && fixedName && !options.some((o) => o.id === current));
 
   const pick = (id: string | null) => {
     setLinks({
       hatcheryBatchId: type === "batch" ? id : null,
       incubationId: type === "incubation" ? id : null,
       hatcheryPartyId: type === "party" ? id : null,
+      hatcherySupplierId: type === "supplier" ? id : null,
     });
   };
 
@@ -590,6 +709,7 @@ function HatcheryLinkFields({
           <SelectItem value="batch">{tr("parentBatch")}</SelectItem>
           <SelectItem value="incubation">{tr("incubation")}</SelectItem>
           <SelectItem value="party">{tr("party")}</SelectItem>
+          <SelectItem value="supplier">{tr("supplier")}</SelectItem>
         </SelectContent>
       </Select>
       {type !== "none" ? (
@@ -597,6 +717,7 @@ function HatcheryLinkFields({
           <SelectTrigger className="bg-white"><SelectValue placeholder={tr("pickOne")} /></SelectTrigger>
           <SelectContent className="bg-white">
             <SelectItem value={NONE}>{tr("pickOne")}</SelectItem>
+            {showFixed ? <SelectItem value={current!}>{fixedName}</SelectItem> : null}
             {options.map((o) => (
               <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>
             ))}

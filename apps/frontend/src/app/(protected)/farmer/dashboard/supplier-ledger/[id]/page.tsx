@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { RemindMeButton } from "@/components/reminders/RemindMeButton";
+import { useReminderText } from "@/components/reminders/reminderCopy";
 import {
   ArrowLeft,
   Wallet,
@@ -11,7 +13,7 @@ import {
   Receipt,
   Loader2,
   Store,
-  Edit,
+  Pencil,
 } from "lucide-react";
 import {
   Card,
@@ -81,6 +83,7 @@ const LEDGER_PAGE_LIMIT = 10;
 
 export default function SupplierDetailPage() {
   const params = useParams();
+  const reminderText = useReminderText("farmer");
   const router = useRouter();
   const supplierId = params.id as string;
 
@@ -164,6 +167,7 @@ export default function SupplierDetailPage() {
     : 0;
 
   const canEditOpeningBalance = true;
+  const openingNow = Number(openingBalance?.amount ?? 0);
 
   const purchaseColumns: Column[] = [
     createColumn("purchaseCategory", "Category", {
@@ -351,7 +355,16 @@ export default function SupplierDetailPage() {
               {supplier.name}
             </h1>
           </div>
-          <BusinessDownloadDialog title={`${supplier.name} statement`} fileName={`${supplier.name}-statement`} getData={downloadStatement} />
+          <div className="flex flex-wrap items-center gap-2">
+            <BusinessDownloadDialog title={`${supplier.name} statement`} fileName={`${supplier.name}-statement`} getData={downloadStatement} />
+            <RemindMeButton
+              module="farmer"
+              link={{ farmerSupplierId: supplier.id }}
+              linkName={supplier.name}
+              defaultTitle={reminderText("payTo", { name: supplier.name })}
+              className="h-9"
+            />
+          </div>
         </div>
         <p className="text-muted-foreground">
           {supplier.contact}
@@ -360,7 +373,7 @@ export default function SupplierDetailPage() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${canEditOpeningBalance ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
         <StatTile
           tile={{
             label: "Outstanding Balance",
@@ -401,44 +414,26 @@ export default function SupplierDetailPage() {
             sub: "Paid vs purchased",
           }}
         />
+        {canEditOpeningBalance ? (
+          <div className="col-span-2 md:col-span-1">
+            <StatTile
+              tile={{
+                label: "Opening balance",
+                icon: Pencil,
+                iconClass: "text-primary",
+                value: rupees(Math.abs(openingNow)),
+                sub:
+                  openingNow > 0
+                    ? "You owed · tap to change"
+                    : openingNow < 0
+                      ? "Advance · tap to change"
+                      : "Not set · tap to set",
+                onClick: openEditOpening,
+              }}
+            />
+          </div>
+        ) : null}
       </div>
-
-      {canEditOpeningBalance && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Opening balance</CardTitle>
-              <CardDescription>
-                This affects the supplier’s running balance
-              </CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={openEditOpening}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              <div className="text-xl font-bold">
-                {formatCurrency(Math.abs(Number(openingBalance?.amount ?? 0)))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {Number(openingBalance?.amount ?? 0) > 0
-                  ? "You owe this supplier"
-                  : Number(openingBalance?.amount ?? 0) < 0
-                    ? "Advance payment"
-                    : "Not set"}
-                {openingBalance?.date ? ` • ${formatDate(openingBalance.date)}` : ""}
-              </p>
-              {openingBalance?.notes && (
-                <p className="text-sm text-muted-foreground mt-1">
-                  {openingBalance.notes}
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Statement tabs */}
       <Card>

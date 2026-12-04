@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Receipt, Wallet } from "lucide-react";
+import { ArrowLeft, Loader2, Pencil, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
 import { Badge } from "@/common/components/ui/badge";
@@ -14,6 +14,9 @@ import { Label } from "@/common/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/useI18n";
+import { RemindMeButton } from "@/components/reminders/RemindMeButton";
+import { StatTile, rupees } from "@/components/dashboard/StatsCards";
+import { LedgerPagination } from "@/common/components/ui/ledger-pagination";
 import {
   useGetCustomer,
   useGetSalePayments,
@@ -24,13 +27,17 @@ import axiosInstance from "@/common/lib/axios";
 import { BusinessDownloadDialog, fetchAllPages } from "@/components/downloads/BusinessDownloadDialog";
 import { toNepalDayAd } from "@/common/lib/nepali-date";
 
+const LEDGER_PAGE_LIMIT = 10;
+
 export default function PartyDetailsPage() {
   const { t } = useI18n();
   const router = useRouter();
   const params = useParams();
   const partyId = params.partyId as string;
 
-  const [activeTab, setActiveTab] = useState<"sales" | "payments">("sales");
+  const [activeTab, setActiveTab] = useState<"sales" | "payments" | "opening">("sales");
+  const [salesPage, setSalesPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
   const [isEditOpeningOpen, setIsEditOpeningOpen] = useState(false);
   const [openingAmount, setOpeningAmount] = useState("");
   const [openingDirection, setOpeningDirection] = useState<"OWED" | "ADVANCE">("OWED");
@@ -42,20 +49,20 @@ export default function PartyDetailsPage() {
   const party = partyDetail?.data;
 
   const { data: salesResponse, isLoading: salesLoading } = useGetSales(
-    { customerId: partyId, page: 1, limit: 200 },
+    { customerId: partyId, page: salesPage, limit: LEDGER_PAGE_LIMIT },
     { enabled: !!partyId }
   );
   const sales = salesResponse?.data ?? [];
 
   const { data: paymentsResponse, isLoading: paymentsLoading } = useGetSalePayments(
-    { customerId: partyId, page: 1, limit: 200 },
+    { customerId: partyId, page: paymentsPage, limit: LEDGER_PAGE_LIMIT },
     { enabled: !!partyId }
   );
   const payments = paymentsResponse?.data ?? [];
 
   const setOpeningBalance = useSetCustomerOpeningBalance();
 
-  const formatCurrency = (amount: number) => `₹${Number(amount || 0).toLocaleString()}`;
+  const formatCurrency = (amount: number) => rupees(amount);
 
   const openingSnapshot = party?.openingBalance;
   const openingHistory = Array.isArray(party?.openingBalanceHistory)
@@ -90,11 +97,19 @@ export default function PartyDetailsPage() {
     }
   };
 
-  const totals = useMemo(() => {
-    const totalSales = sales.reduce((sum: number, s: any) => sum + Number(s.amount || 0), 0);
-    const totalPayments = payments.reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
-    return { totalSales, totalPayments };
-  }, [sales, payments]);
+  const balance = Number(party?.balance || 0);
+  const openingAmountNow = Number(openingSnapshot?.amount ?? 0);
+
+  // Totals come from the server and count every sale and payment, not just this page.
+  const totals = useMemo(
+    () => ({
+      totalSales: Number(salesResponse?.summary?.totalAmount ?? 0),
+      salesCount: Number(salesResponse?.summary?.totalCount ?? salesResponse?.pagination?.total ?? 0),
+      totalPayments: Number(paymentsResponse?.summary?.totalAmount ?? 0),
+      paymentsCount: Number(paymentsResponse?.summary?.totalCount ?? paymentsResponse?.pagination?.total ?? 0),
+    }),
+    [salesResponse, paymentsResponse]
+  );
 
   const downloadStatement = async (range: { startDate?: string; endDate?: string }) => {
     const [allSales, allPayments] = await Promise.all([
@@ -159,94 +174,79 @@ export default function PartyDetailsPage() {
             {party.category ? (
               <Badge variant="outline">{party.category}</Badge>
             ) : null}
-            <span className="font-medium text-foreground">
-              Balance: {formatCurrency(Number(party.balance || 0))}
-            </span>
           </div>
         </div>
-        <BusinessDownloadDialog title={`${party.name} statement`} fileName={`${party.name}-statement`} getData={downloadStatement} />
+        <div className="flex flex-wrap items-center gap-2">
+          <BusinessDownloadDialog title={`${party.name} statement`} fileName={`${party.name}-statement`} getData={downloadStatement} />
+          <RemindMeButton
+            module="farmer"
+            link={{ farmerCustomerId: partyId }}
+            linkName={party.name}
+            defaultTitle={t("farmer.dashboard.reminder.collectFrom", { name: party.name })}
+            className="h-9"
+          />
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Total sales</CardTitle>
-            <CardDescription className="text-xs">All sales for this party</CardDescription>
-          </CardHeader>
-          <CardContent className="text-xl font-bold">{formatCurrency(totals.totalSales)}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Total payments</CardTitle>
-            <CardDescription className="text-xs">All receipts/payments recorded</CardDescription>
-          </CardHeader>
-          <CardContent className="text-xl font-bold">{formatCurrency(totals.totalPayments)}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2 flex flex-row items-start justify-between space-y-0">
-            <div>
-              <CardTitle className="text-sm">Opening balance</CardTitle>
-              <CardDescription className="text-xs">Editable with history</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={openEditOpening}>
-              Edit
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            <div className="text-lg font-semibold">
-              {formatCurrency(Math.abs(Number(openingSnapshot?.amount ?? 0)))}
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {Number(openingSnapshot?.amount ?? 0) > 0
-                ? "Party owes me"
-                : Number(openingSnapshot?.amount ?? 0) < 0
-                  ? "I owe party (credit/advance)"
-                  : "Not set"}
-            </div>
-            {openingSnapshot?.notes ? (
-              <div className="text-xs text-muted-foreground">{openingSnapshot.notes}</div>
-            ) : null}
-          </CardContent>
-        </Card>
+      {/* Summary tiles */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile
+          tile={{
+            label: "Balance",
+            icon: Wallet,
+            value: formatCurrency(Math.abs(balance)),
+            valueClass: balance > 0 ? "text-red-600" : "text-green-600",
+            sub: balance > 0 ? "Party owes you" : balance < 0 ? "You owe party (advance)" : "Settled",
+          }}
+        />
+        <StatTile
+          tile={{
+            label: "Total sales",
+            icon: TrendingUp,
+            iconClass: "text-blue-600",
+            value: formatCurrency(totals.totalSales),
+            loading: salesLoading,
+            sub: `${totals.salesCount} sale(s)`,
+          }}
+        />
+        <StatTile
+          tile={{
+            label: "Total received",
+            icon: TrendingDown,
+            iconClass: "text-green-600",
+            value: formatCurrency(totals.totalPayments),
+            loading: paymentsLoading,
+            sub: `${totals.paymentsCount} payment(s)`,
+          }}
+        />
+        <StatTile
+          tile={{
+            label: "Opening balance",
+            icon: Pencil,
+            iconClass: "text-primary",
+            value: formatCurrency(Math.abs(openingAmountNow)),
+            sub:
+              openingAmountNow > 0
+                ? "Party owed you · tap to change"
+                : openingAmountNow < 0
+                  ? "Advance · tap to change"
+                  : "Not set · tap to set",
+            onClick: openEditOpening,
+          }}
+        />
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>History</CardTitle>
-          <CardDescription>Opening balance adjustments</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {openingHistory.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No opening balance history yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {openingHistory.map((h: any) => (
-                <div key={h.id} className="flex items-start justify-between gap-3 border rounded-md p-3">
-                  <div className="text-xs text-muted-foreground">
-                    <div><DateDisplay date={h.date} format="long" /></div>
-                    {h.notes ? <div className="mt-1">{h.notes}</div> : null}
-                  </div>
-                  <div className={Number(h.amount) >= 0 ? "text-red-600 font-medium" : "text-green-600 font-medium"}>
-                    {Number(h.amount) >= 0 ? "+" : "-"}
-                    {formatCurrency(Math.abs(Number(h.amount)))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Party statement</CardTitle>
-          <CardDescription>View sales and payments separately</CardDescription>
+          <CardDescription>Sales, payments and opening balance changes</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-            <TabsList className="grid grid-cols-2 w-full">
-              <TabsTrigger value="sales">Sales ({sales.length})</TabsTrigger>
-              <TabsTrigger value="payments">Payments ({payments.length})</TabsTrigger>
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="sales">Sales ({totals.salesCount})</TabsTrigger>
+              <TabsTrigger value="payments">Payments ({totals.paymentsCount})</TabsTrigger>
+              <TabsTrigger value="opening">Opening ({openingHistory.length})</TabsTrigger>
             </TabsList>
 
             <TabsContent value="sales" className="mt-4">
@@ -284,6 +284,15 @@ export default function PartyDetailsPage() {
                   ))}
                 </div>
               )}
+              <LedgerPagination
+                page={salesPage}
+                totalPages={Number(salesResponse?.pagination?.totalPages || 1)}
+                totalRows={totals.salesCount}
+                pageLimit={LEDGER_PAGE_LIMIT}
+                onPageChange={setSalesPage}
+                loading={salesLoading}
+                className="mt-2"
+              />
             </TabsContent>
 
             <TabsContent value="payments" className="mt-4">
@@ -297,7 +306,10 @@ export default function PartyDetailsPage() {
               ) : (
                 <div className="space-y-2">
                   {payments.map((p: any) => (
-                    <div key={p.id} className="flex items-start justify-between gap-3 border rounded-md p-3">
+                    <div
+                      key={p.id}
+                      className={`flex items-start justify-between gap-3 border rounded-md p-3 ${p.deletedAt ? "opacity-60" : ""}`}
+                    >
                       <div className="flex items-start gap-3">
                         <div className="p-2 rounded-md bg-green-50">
                           <Wallet className="h-4 w-4 text-green-700" />
@@ -306,14 +318,46 @@ export default function PartyDetailsPage() {
                           <div className="text-sm font-medium flex gap-2 items-center flex-wrap">
                             <span>{p.description || "Payment"}</span>
                             {p.reference ? <Badge variant="outline" className="text-xs">{p.reference}</Badge> : null}
+                            {/* Deleted payments stay listed but are not counted in Total received. */}
+                            {p.deletedAt ? <Badge variant="secondary" className="text-xs">Deleted</Badge> : null}
                           </div>
                           <div className="text-xs text-muted-foreground">
                             <DateDisplay date={p.date} format="long" />
                           </div>
                         </div>
                       </div>
-                      <div className="text-sm font-semibold text-right text-green-700">
+                      <div className={`text-sm font-semibold text-right ${p.deletedAt ? "text-gray-400 line-through" : "text-green-700"}`}>
                         -{formatCurrency(Number(p.amount))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <LedgerPagination
+                page={paymentsPage}
+                totalPages={Number(paymentsResponse?.pagination?.totalPages || 1)}
+                totalRows={totals.paymentsCount}
+                pageLimit={LEDGER_PAGE_LIMIT}
+                onPageChange={setPaymentsPage}
+                loading={paymentsLoading}
+                className="mt-2"
+              />
+            </TabsContent>
+
+            <TabsContent value="opening" className="mt-4">
+              {openingHistory.length === 0 ? (
+                <div className="text-sm text-muted-foreground">No opening balance changes yet.</div>
+              ) : (
+                <div className="space-y-2">
+                  {openingHistory.map((h: any) => (
+                    <div key={h.id} className="flex items-start justify-between gap-3 border rounded-md p-3">
+                      <div className="text-xs text-muted-foreground">
+                        <div><DateDisplay date={h.date} format="long" /></div>
+                        {h.notes ? <div className="mt-1">{h.notes}</div> : null}
+                      </div>
+                      <div className={Number(h.amount) >= 0 ? "text-red-600 font-medium" : "text-green-600 font-medium"}>
+                        {Number(h.amount) >= 0 ? "+" : "-"}
+                        {formatCurrency(Math.abs(Number(h.amount)))}
                       </div>
                     </div>
                   ))}

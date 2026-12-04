@@ -69,6 +69,18 @@ function linkOf(r: Reminder): { label: string; href: string } | null {
   if (r.hatcheryBatch) return { label: r.hatcheryBatch.code, href: `/hatchery/dashboard/batches/${r.hatcheryBatch.id}` };
   if (r.incubation) return { label: r.incubation.code, href: `/hatchery/dashboard/incubations/${r.incubation.id}` };
   if (r.hatcheryParty) return { label: r.hatcheryParty.name, href: `/hatchery/dashboard/parties/${r.hatcheryParty.id}` };
+  if (r.hatcherySupplier) {
+    return {
+      label: r.hatcherySupplier.name,
+      href: `/hatchery/dashboard/supplier-ledger?supplierId=${r.hatcherySupplier.id}`,
+    };
+  }
+  if (r.farmerCustomer) {
+    return { label: r.farmerCustomer.name, href: `/farmer/dashboard/sales-ledger/party/${r.farmerCustomer.id}` };
+  }
+  if (r.farmerSupplier) {
+    return { label: r.farmerSupplier.name, href: `/farmer/dashboard/supplier-ledger/${r.farmerSupplier.id}` };
+  }
   if (r.dealerCustomer) {
     return {
       label: `${r.dealerCustomer.name}${r.dealerCustomer.archivedAt ? " (archived)" : ""}`,
@@ -416,9 +428,14 @@ function ReminderRow({
     action();
   };
   const link = linkOf(r);
-  // Dealer: call the customer or company straight from the reminder.
-  const party = r.dealerCustomer ?? r.dealerManualCompany;
-  const callTo = party?.phone ? { phone: party.phone, name: party.name } : null;
+  // Call the linked customer, company or supplier straight from the reminder.
+  const party = r.dealerCustomer ?? r.dealerManualCompany ?? r.farmerCustomer;
+  const supplier = r.farmerSupplier ?? r.hatcherySupplier;
+  const callTo = party?.phone
+    ? { phone: party.phone, name: party.name }
+    : supplier?.contact
+      ? { phone: supplier.contact, name: supplier.name }
+      : null;
   const who = audienceText(r, tr, myStaffId);
   const WhoIcon = who.icon;
   const repeat = repeatText(r, tr);
