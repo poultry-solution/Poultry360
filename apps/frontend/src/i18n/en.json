@@ -3216,7 +3216,7 @@
       "popupSubtitle": "Rate us in a few seconds. Your feedback shapes what we build next.",
       "popupMessageLabel": "Tell us more (optional)",
       "popupMessagePlaceholder": "What's working? What could be better?",
-      "popupProblemsLabel": "What problems did you face?",
+      "popupProblemsLabel": "What problems did you face? (optional)",
       "popupProblemsPlaceholder": "Help us understand what went wrong",
       "popupDismiss": "Not now",
       "popupSubmit": "Send feedback",

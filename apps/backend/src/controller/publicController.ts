@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { LandingReviewStatus } from "@prisma/client";
+import { LandingReviewSource, LandingReviewStatus } from "@prisma/client";
 import prisma from "../utils/prisma";
 
 // ==================== LANDING REVIEWS (PUBLIC, NO AUTH) ====================
@@ -9,7 +9,8 @@ export const getLandingReviews = async (req: Request, res: Response): Promise<an
   try {
     const limit = Math.min(Number(req.query.limit) || 20, 50);
     const reviews = await prisma.landingReview.findMany({
-      where: { status: LandingReviewStatus.APPROVED },
+      // Rating-only reviews (no text) are kept for admins but not shown on the site.
+      where: { status: LandingReviewStatus.APPROVED, review: { not: "" } },
       orderBy: { createdAt: "desc" },
       take: limit,
       select: {
@@ -33,7 +34,10 @@ export const getLandingReviews = async (req: Request, res: Response): Promise<an
 /** POST /public/reviews - Submit a review (no auth; shareable form, source=FORM) */
 export const createLandingReview = async (req: Request, res: Response): Promise<any> => {
   try {
-    const { name, business, address, phoneNumber, stars, review, suggestions } = req.body;
+    const { name, business, address, phoneNumber, stars, review, suggestions, fromPopup } = req.body;
+    // The in-app popup (for visitors who are not logged in) asks for a rating
+    // and an optional message; the shareable form still needs a written review.
+    const isPopup = fromPopup === true;
 
     if (!name || typeof name !== "string" || name.trim().length === 0 || name.trim().length > 100) {
       return res.status(400).json({ success: false, message: "Name must be between 1 and 100 characters" });
@@ -71,7 +75,11 @@ export const createLandingReview = async (req: Request, res: Response): Promise<
     if (!Number.isInteger(starsNum) || starsNum < 1 || starsNum > 5) {
       return res.status(400).json({ success: false, message: "Stars must be 1 to 5" });
     }
-    if (!review || typeof review !== "string" || review.trim().length < 10 || review.trim().length > 2000) {
+    if (isPopup) {
+      if (review != null && (typeof review !== "string" || review.trim().length > 2000)) {
+        return res.status(400).json({ success: false, message: "Message must be 2000 characters or fewer" });
+      }
+    } else if (!review || typeof review !== "string" || review.trim().length < 10 || review.trim().length > 2000) {
       return res.status(400).json({ success: false, message: "Review must be between 10 and 2000 characters" });
     }
     let suggestionsValue: string | null = null;
@@ -90,8 +98,9 @@ export const createLandingReview = async (req: Request, res: Response): Promise<
         address: addressValue,
         phoneNumber: phoneValue,
         stars: starsNum,
-        review: review.trim(),
+        review: typeof review === "string" ? review.trim() : "",
         suggestions: suggestionsValue,
+        ...(isPopup ? { source: LandingReviewSource.POPUP } : {}),
         status: LandingReviewStatus.PENDING,
       },
       select: {

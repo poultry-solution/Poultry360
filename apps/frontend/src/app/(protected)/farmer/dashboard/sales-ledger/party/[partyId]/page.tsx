@@ -17,6 +17,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { RemindMeButton } from "@/components/reminders/RemindMeButton";
 import { StatTile, rupees } from "@/components/dashboard/StatsCards";
 import { LedgerPagination } from "@/common/components/ui/ledger-pagination";
+import { DataTable, Column, createColumn } from "@/common/components/ui/data-table";
 import {
   useGetCustomer,
   useGetSalePayments,
@@ -110,6 +111,74 @@ export default function PartyDetailsPage() {
     }),
     [salesResponse, paymentsResponse]
   );
+
+  const saleColumns: Column[] = [
+    createColumn("itemType", "Item", {
+      render: (_, row: any) => <span className="font-medium">{row.itemType || "Sale"}</span>,
+    }),
+    createColumn("isCredit", "Type", {
+      render: (_, row: any) =>
+        row.isCredit ? (
+          <Badge variant="secondary" className="text-xs">Credit</Badge>
+        ) : (
+          <Badge variant="outline" className="text-xs">Cash</Badge>
+        ),
+    }),
+    createColumn("date", "Date", {
+      render: (_, row: any) => <DateDisplay date={row.date} format="long" />,
+    }),
+    createColumn("description", "Note", {
+      render: (_, row: any) => <span className="text-xs text-muted-foreground">{row.description || "—"}</span>,
+    }),
+    createColumn("amount", "Amount", {
+      align: "right",
+      render: (_, row: any) => <span className="font-semibold text-red-600">+{formatCurrency(Number(row.amount))}</span>,
+    }),
+  ];
+
+  const paymentColumns: Column[] = [
+    createColumn("description", "Note", {
+      render: (_, row: any) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{row.description || "Payment"}</span>
+          {row.deletedAt ? <Badge variant="secondary" className="text-xs">Deleted</Badge> : null}
+        </span>
+      ),
+    }),
+    createColumn("reference", "Ref", {
+      render: (_, row: any) =>
+        row.reference ? <Badge variant="outline" className="text-xs">{row.reference}</Badge> : <span className="text-xs text-muted-foreground">—</span>,
+    }),
+    createColumn("date", "Date", {
+      render: (_, row: any) => <DateDisplay date={row.date} format="long" />,
+    }),
+    createColumn("amount", "Amount", {
+      align: "right",
+      render: (_, row: any) => (
+        <span className={`font-semibold ${row.deletedAt ? "text-gray-400 line-through" : "text-green-700"}`}>
+          -{formatCurrency(Number(row.amount))}
+        </span>
+      ),
+    }),
+  ];
+
+  const openingColumns: Column[] = [
+    createColumn("date", "Date", {
+      render: (_, row: any) => <DateDisplay date={row.date} format="long" />,
+    }),
+    createColumn("notes", "Note", {
+      render: (_, row: any) => <span className="text-xs text-muted-foreground">{row.notes || "—"}</span>,
+    }),
+    createColumn("amount", "Amount", {
+      align: "right",
+      render: (_, row: any) => (
+        <span className={`font-semibold ${Number(row.amount) >= 0 ? "text-red-600" : "text-green-600"}`}>
+          {Number(row.amount) >= 0 ? "+" : "-"}
+          {formatCurrency(Math.abs(Number(row.amount)))}
+        </span>
+      ),
+    }),
+  ];
 
   const downloadStatement = async (range: { startDate?: string; endDate?: string }) => {
     const [allSales, allPayments] = await Promise.all([
@@ -250,40 +319,19 @@ export default function PartyDetailsPage() {
             </TabsList>
 
             <TabsContent value="sales" className="mt-4">
-              {salesLoading ? (
-                <div className="flex items-center justify-center py-6">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  <span className="ml-2 text-sm text-muted-foreground">Loading sales...</span>
-                </div>
-              ) : sales.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No sales for this party yet.</div>
-              ) : (
-                <div className="space-y-2">
-                  {sales.map((s: any) => (
-                    <div key={s.id} className="flex items-start justify-between gap-3 border rounded-md p-3">
-                      <div className="space-y-1">
-                        <div className="text-sm font-medium flex gap-2 flex-wrap items-center">
-                          <span>{s.itemType || "Sale"}</span>
-                          {s.isCredit ? (
-                            <Badge variant="secondary" className="text-xs">Credit</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs">Cash</Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          <DateDisplay date={s.date} format="long" />
-                        </div>
-                        {s.description ? (
-                          <div className="text-xs text-muted-foreground">{s.description}</div>
-                        ) : null}
-                      </div>
-                      <div className="text-sm font-semibold text-right text-red-600">
-                        +{formatCurrency(Number(s.amount))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <DataTable
+                data={sales}
+                columns={saleColumns}
+                loading={salesLoading}
+                emptyMessage="No sales for this party yet."
+                getRowKey={(row: any) => row.id}
+                showFooter={sales.length > 0}
+                footerCells={
+                  sales.length > 0
+                    ? [{ content: <span className="font-semibold">Total (all sales)</span>, colSpan: 4 }, <span key="t" className="font-semibold text-red-600">{formatCurrency(totals.totalSales)}</span>]
+                    : undefined
+                }
+              />
               <LedgerPagination
                 page={salesPage}
                 totalPages={Number(salesResponse?.pagination?.totalPages || 1)}
@@ -291,48 +339,25 @@ export default function PartyDetailsPage() {
                 pageLimit={LEDGER_PAGE_LIMIT}
                 onPageChange={setSalesPage}
                 loading={salesLoading}
-                className="mt-2"
               />
             </TabsContent>
 
             <TabsContent value="payments" className="mt-4">
-              {paymentsLoading ? (
-                <div className="flex items-center justify-center py-6">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  <span className="ml-2 text-sm text-muted-foreground">Loading payments...</span>
-                </div>
-              ) : payments.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No payments recorded yet.</div>
-              ) : (
-                <div className="space-y-2">
-                  {payments.map((p: any) => (
-                    <div
-                      key={p.id}
-                      className={`flex items-start justify-between gap-3 border rounded-md p-3 ${p.deletedAt ? "opacity-60" : ""}`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-md bg-green-50">
-                          <Wallet className="h-4 w-4 text-green-700" />
-                        </div>
-                        <div className="space-y-1">
-                          <div className="text-sm font-medium flex gap-2 items-center flex-wrap">
-                            <span>{p.description || "Payment"}</span>
-                            {p.reference ? <Badge variant="outline" className="text-xs">{p.reference}</Badge> : null}
-                            {/* Deleted payments stay listed but are not counted in Total received. */}
-                            {p.deletedAt ? <Badge variant="secondary" className="text-xs">Deleted</Badge> : null}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            <DateDisplay date={p.date} format="long" />
-                          </div>
-                        </div>
-                      </div>
-                      <div className={`text-sm font-semibold text-right ${p.deletedAt ? "text-gray-400 line-through" : "text-green-700"}`}>
-                        -{formatCurrency(Number(p.amount))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <DataTable
+                data={payments}
+                columns={paymentColumns}
+                loading={paymentsLoading}
+                emptyMessage="No payments recorded yet."
+                getRowKey={(row: any) => row.id}
+                // Deleted payments stay listed but are not counted in Total received.
+                rowClassName={(row: any) => (row.deletedAt ? "opacity-60" : "")}
+                showFooter={payments.length > 0}
+                footerCells={
+                  payments.length > 0
+                    ? [{ content: <span className="font-semibold">Total received</span>, colSpan: 3 }, <span key="t" className="font-semibold text-green-700">{formatCurrency(totals.totalPayments)}</span>]
+                    : undefined
+                }
+              />
               <LedgerPagination
                 page={paymentsPage}
                 totalPages={Number(paymentsResponse?.pagination?.totalPages || 1)}
@@ -340,29 +365,16 @@ export default function PartyDetailsPage() {
                 pageLimit={LEDGER_PAGE_LIMIT}
                 onPageChange={setPaymentsPage}
                 loading={paymentsLoading}
-                className="mt-2"
               />
             </TabsContent>
 
             <TabsContent value="opening" className="mt-4">
-              {openingHistory.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No opening balance changes yet.</div>
-              ) : (
-                <div className="space-y-2">
-                  {openingHistory.map((h: any) => (
-                    <div key={h.id} className="flex items-start justify-between gap-3 border rounded-md p-3">
-                      <div className="text-xs text-muted-foreground">
-                        <div><DateDisplay date={h.date} format="long" /></div>
-                        {h.notes ? <div className="mt-1">{h.notes}</div> : null}
-                      </div>
-                      <div className={Number(h.amount) >= 0 ? "text-red-600 font-medium" : "text-green-600 font-medium"}>
-                        {Number(h.amount) >= 0 ? "+" : "-"}
-                        {formatCurrency(Math.abs(Number(h.amount)))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <DataTable
+                data={openingHistory}
+                columns={openingColumns}
+                emptyMessage="No opening balance changes yet."
+                getRowKey={(row: any) => row.id}
+              />
             </TabsContent>
           </Tabs>
         </CardContent>

@@ -96,8 +96,13 @@ export const submitFeedbackPopup = async (req: Request, res: Response): Promise<
     if (!Number.isInteger(starsNum) || starsNum < 1 || starsNum > 5) {
       return res.status(400).json({ success: false, message: "Stars must be 1 to 5" });
     }
-    if (!review || typeof review !== "string" || review.trim().length < 3 || review.trim().length > 2000) {
-      return res.status(400).json({ success: false, message: "Message must be between 3 and 2000 characters" });
+    // The message is optional: a rating alone is enough.
+    if (review != null && typeof review !== "string") {
+      return res.status(400).json({ success: false, message: "Message must be text" });
+    }
+    const reviewText = typeof review === "string" ? review.trim() : "";
+    if (reviewText.length > 2000) {
+      return res.status(400).json({ success: false, message: "Message must be 2000 characters or fewer" });
     }
 
     let problemsValue: string | null = null;
@@ -155,7 +160,6 @@ export const submitFeedbackPopup = async (req: Request, res: Response): Promise<
       };
     }
 
-    const reviewText = (review as string).trim();
     const now = new Date();
     const created = await prisma.$transaction(async (tx) => {
       const landingReview = await tx.landingReview.create({

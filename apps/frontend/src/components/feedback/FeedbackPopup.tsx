@@ -109,14 +109,11 @@ export default function FeedbackPopup() {
       toast.error(t("landing.reviews.stars"));
       return;
     }
+    // The message is optional; a rating alone can be sent.
     const trimmedMessage = message.trim();
-    if (trimmedMessage.length < 3) {
-      toast.error(t("landing.reviews.popupMessagePlaceholder"));
-      return;
-    }
     // Low ratings mirror the same text into `problems` so admins get the
     // signal in the dedicated column without asking the user twice.
-    const problemsPayload = isLowRating ? trimmedMessage : undefined;
+    const problemsPayload = isLowRating && trimmedMessage ? trimmedMessage : undefined;
 
     try {
       if (isAuthenticated) {
@@ -136,6 +133,7 @@ export default function FeedbackPopup() {
           phoneNumber: "N/A",
           stars,
           review: trimmedMessage,
+          fromPopup: true,
         });
         if (typeof window !== "undefined") {
           try {
@@ -148,8 +146,12 @@ export default function FeedbackPopup() {
       toast.success(t("landing.reviews.popupThankYou"));
       setOpen(false);
       resetForm();
-    } catch {
-      // axios interceptor surfaces the error toast
+    } catch (error: any) {
+      // Logged-in calls already show a toast (axios interceptor); the public
+      // client has none, so show the reason here instead of failing silently.
+      if (!isAuthenticated) {
+        toast.error(error?.response?.data?.message || "Could not send feedback. Please try again.");
+      }
     }
   };
 
@@ -171,6 +173,9 @@ export default function FeedbackPopup() {
       <DialogContent
         className="max-h-[90vh] overflow-y-auto sm:max-w-md"
         showCloseButton
+        // Don't focus the first star on open: focus lights it up and looks like
+        // a 1-star rating was already picked.
+        onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>{t("landing.reviews.popupTitle")}</DialogTitle>
@@ -238,7 +243,7 @@ export default function FeedbackPopup() {
             <Button
               type="submit"
               className="flex-1"
-              disabled={stars === 0 || message.trim().length < 3 || isSubmitting}
+              disabled={stars === 0 || isSubmitting}
             >
               {isSubmitting ? "..." : t("landing.reviews.popupSubmit")}
             </Button>
