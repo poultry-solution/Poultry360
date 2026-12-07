@@ -533,6 +533,7 @@ dashboard totals, route links, labels, and old history.
 ## AI Assistant (in progress)
 
 Full design: `ai_implemtation_plan.md`. Latest per-phase plan: `~/.claude/plans/lets-plan-for-phase-polymorphic-sedgewick.md`.
+Envs needed in dev: `ASSISTANT_ENABLED=true`, `OPENAI_API_KEY=sk-…` (both in `apps/backend/.env`).
 
 ### Where things live
 
@@ -542,31 +543,57 @@ apps/backend/src/
 ├── middelware/
 │   └── assistantAccessMiddleware.ts     401 → 404 (global) → 403 (per-account)
 ├── controller/
-│   ├── assistantController.ts           POST /assistant/chat  (Phase 0 stub)
-│   └── assistantDebugController.ts      POST /assistant/_debug/invoke  (dev-only)
+│   ├── assistantController.ts           POST /assistant/chat (real, Phase 2)
+│   └── assistantDebugController.ts      POST /assistant/_debug/invoke (dev-only)
 ├── router/assistantRoutes.ts            mount; debug route behind NODE_ENV guard
 ├── services/
-│   ├── dealerProfitService.ts           pure computeDealerProfitSummary (extracted)
-│   └── assistant/tools/
-│       ├── types.ts                     Tool, ToolContext, ToolResult shapes
-│       ├── registry.ts                  Map<name,Tool>; registerTool / getToolByName
-│       ├── executor.ts                  executeTool(name, args, ctx) — never throws
-│       ├── index.ts                     side-effect imports for every tool
-│       ├── shared/resolve_date_range.ts first tool (english + 12 BS months)
-│       └── dealer/get_profit_loss.ts    wraps dealerProfitService
+│   ├── dealerProfitService.ts           pure compute (controller extraction)
+│   └── assistant/
+│       ├── orchestrator.ts              THE LOOP: ≤5 iterations, LLM ↔ tools
+│       ├── conversationService.ts       getOrCreate / append / loadContext / summarise
+│       ├── messageContent.ts            {text|tool_calls|tool_result} ↔ OpenAI msg
+│       ├── llm/openai.ts                gpt-4o-mini client, 30s timeout + 1 retry
+│       ├── prompts/
+│       │   ├── loader.ts                reads MD, caches, templates {{VAR}}
+│       │   ├── system_shared.md         base: language mirror, currency, date rules
+│       │   └── system_dealer.md         dealer persona + typical questions
+│       └── tools/
+│           ├── types.ts                 Tool, ToolContext (+staffUserId?), ToolResult
+│           ├── registry.ts              Map<name,Tool>; registerTool / getToolByName
+│           ├── executor.ts              executeTool(name, args, ctx) — never throws
+│           ├── index.ts                 side-effect imports for every tool
+│           ├── shared/resolve_date_range.ts
+│           └── dealer/get_profit_loss.ts
 ```
 
-### Request flow (debug / future chat)
+### Request flow — real chat (Phase 2)
 
 ```
-HTTP → authMiddleware → assistantAccessMiddleware (or SUPER_ADMIN for _debug)
-     → controller builds ToolContext { userId, role, now, todayBs, ... }
-     → executeTool(name, args, ctx)
-         → getToolByName → role check → zod schema.safeParse(args)
-         → handler(ctx, args) → calls existing *Service.ts (Prisma inside the service)
-     → always returns ToolResult { ok, data | error }
-     → controller responds 200 with ToolResult
+POST /assistant/chat { message, conversationId? }
+  → authMiddleware → assistantAccessMiddleware (global + per-account gates)
+  → assistantController.postChat → build ToolContext
+     (userId=owner, role, actorType, staffUserId?, now, todayBs)
+  → orchestrator.runOrchestrator:
+     1. conversationService.getOrCreateConversation (scope-guards on userId)
+     2. appendMessage(user, {type:"text", text})
+     3. loadContextMessages → last 20 + optional stored summary
+     4. buildSystemPrompt(role, {TODAY_BS, TODAY_AD, BUSINESS_NAME})
+     5. buildOpenAiTools(role) ← getToolsForRole + z.toJSONSchema
+     6. LOOP (≤5 iter):
+        OpenAI call → assistant message
+        if tool_calls:
+          appendMessage(assistant, {type:"tool_calls", calls})
+          for each call: executeTool → appendMessage(tool, {type:"tool_result"})
+          continue
+        else (text):
+          appendMessage(assistant, {type:"text"})
+          recordConversationUsage (tokens, cents, lastActiveAt)
+          return { text, toolCallsCount, latencyMs }
+     7. if cap hit → synthetic apology, same persistence path
+  → 200 { conversationId, reply, tokensIn, tokensOut }
 ```
+
+Dev-only shortcut: `POST /assistant/_debug/invoke { tool_name, args, as_user_id? }` skips the LLM and runs the executor directly as the impersonated user. SUPER_ADMIN only.
 
 Hard rule: **tool handlers never touch Prisma**. They call existing services.
 
@@ -577,23 +604,40 @@ Hard rule: **tool handlers never touch Prisma**. They call existing services.
 
 Admin UI auto-renders the per-account toggle for DEALER users via existing `/admin/dashboard/users/[id]` — data-driven, no new frontend code.
 
-### DB tables (Phase 0, still empty)
+### DB tables
 
-`AssistantConversation`, `AssistantMessage` — `userId` = owner id (staff inherit), indices on `lastActiveAt` for retention.
+- **`AssistantConversation`** — `userId` (owner, scope key), `actorStaffId?` (audit), `roleSnapshot`, running `tokensIn/Out/costCents`, `summaryText?` + `summaryUpToTurn?`, `lastActiveAt` for Phase 5 retention cron.
+- **`AssistantMessage`** — `turn` (monotonic, unique per conversation), `role` ∈ {user, assistant, tool}, `content Json`. Content shape: `{type:"text"|"tool_calls"|"tool_result", …}`.
+- Persist-before-next-LLM-call is the invariant; mid-chain crashes leave rows consistent.
+
+### History window + summarisation
+
+- Load last **20** messages verbatim.
+- If total > 20: fold older messages into `summaryText` (one small gpt-4o-mini call) and include it as a `system` message above the window. Regenerate only when the window slides past the previously-summarised point.
+- Columns sit empty until a conversation actually exceeds 20 turns.
+
+### Prompt layer
+
+- `system_shared.md` always. `system_dealer.md` appended for DEALER. Future `system_farmer.md`, etc. go next to them.
+- Loader caches at first read. **Restart backend** after editing a prompt — no file-watch.
+- Templated per request: `{{TODAY_BS}}`, `{{TODAY_AD}}`, `{{BUSINESS_NAME}}` (from `getAccountBusiness` with user-name fallback).
 
 ### Tool lifecycle
 
-- Define: tool file exports `{ name, description, roles, schema, handler }` and calls `registerTool(...)` at module top level.
-- Load: `services/assistant/tools/index.ts` imports every tool file so side-effects run. Debug controller imports `index.ts` to force load before the first request.
-- Invoke: via `executeTool` (same path for chat later and debug now).
+- Define: tool file exports `{ name, description, roles, schema (zod), handler }` and calls `registerTool(...)` at module top level.
+- Load: `services/assistant/tools/index.ts` imports every tool file. Orchestrator and debug controller both import `tools` for its side-effects.
+- Invoke: `executeTool` — same path for chat and debug. Always returns a `ToolResult`.
+- Schema → OpenAI params via **zod v4's `z.toJSONSchema()`** (NOT `zod-to-json-schema`, which doesn't understand zod v4 and silently emits empty schemas that break slot-filling).
 
-### Verification
+### Verification shortcuts
 
-- `POST /api/v1/assistant/_debug/invoke` `{tool_name, args, as_user_id?}` — SUPER_ADMIN only, dev only. `as_user_id` lets you impersonate any user to exercise role-scoped tools without logging in as them.
-- Known-good tool names: `resolve_date_range`, `get_profit_loss`.
+- Demo dealer login: `+9779800360021` / `Poultry360Demo!`. Staff: `+9779800360022` (same password, auto-inherits owner's AI_ASSISTANT).
+- Enable per-account: `PUT /admin/users/p360-demo-user-dealer-v2/features/AI_ASSISTANT body {"enabled":true}` as SUPER_ADMIN.
+- Debug: `POST /assistant/_debug/invoke` with `tool_name` + `args` (+ optional `as_user_id`). SUPER_ADMIN only, dev only.
 
 ### What phase we're at
 
 - Phase 0 ✅ (commits `05ff95b`, `9de6017`) — access gates + empty tables + stub chat endpoint.
-- Phase 1 ✅ (uncommitted) — tool infra + two real tools + debug endpoint. Verified end-to-end.
-- Phase 2 next — OpenAI client, orchestrator loop, system prompts, real chat endpoint impl.
+- Phase 1 ✅ (commit `3d29d0a`) — tool infra + `resolve_date_range` + `get_profit_loss` + dev debug endpoint.
+- Phase 2 ✅ (commit `3d9863c`) — real chat on gpt-4o-mini, orchestrator, conversation persistence + summary, prompt layer. Verified owner + staff paths, slot-filling, language mirror (English + Romanized Nepali).
+- Phase 3 next — full dealer tool bank: customer/supplier statements, pending dues, cash balance, sales/purchase summaries, inventory snapshot, find-by-name helpers.
