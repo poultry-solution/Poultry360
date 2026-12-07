@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/common/components/ui/button";
 import { Badge } from "@/common/components/ui/badge";
-import { Star, Quote } from "lucide-react";
+import { Star, Quote, MapPin } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -58,7 +58,8 @@ export default function Reviews({
             {t("landing.reviews.emptyMessage")}
           </div>
         ) : (
-          <div className="grid lg:grid-cols-3 gap-8 mb-12">
+          // Masonry columns: short and long reviews sit together without gaps.
+          <div className="mb-12 columns-1 gap-5 md:columns-2 lg:columns-3">
             {reviews.map((r) => (
               <ReviewCard key={r.id} review={r} />
             ))}
@@ -134,41 +135,94 @@ export default function Reviews({
   );
 }
 
+// Soft avatar colours, picked from the name so a person always gets the same one.
+const AVATAR_TONES = [
+  "bg-green-100 text-green-800",
+  "bg-amber-100 text-amber-800",
+  "bg-sky-100 text-sky-800",
+  "bg-rose-100 text-rose-800",
+  "bg-violet-100 text-violet-800",
+  "bg-teal-100 text-teal-800",
+];
+
+function initialsOf(name: string) {
+  const parts = name.split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2);
+  return letters.toUpperCase();
+}
+
+function toneOf(name: string) {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+const LONG_REVIEW = 220;
+
 function ReviewCard({ review }: { review: LandingReview }) {
+  const [expanded, setExpanded] = useState(false);
   const displayName = review.name?.trim() || "Poultry360 user";
-  const initial = displayName.charAt(0).toUpperCase() || "?";
+  const isLong = review.review.length > LONG_REVIEW;
+
   return (
-    <div className="relative bg-white rounded-2xl p-8 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
-      <div className="absolute -top-4 left-8">
-        <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center">
-          <span className="text-primary-foreground font-bold text-xl">
-            {initial}
-          </span>
+    <figure className="group relative mb-5 break-inside-avoid overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+      {/* Big soft quote mark in the corner */}
+      <Quote
+        aria-hidden
+        strokeWidth={0}
+        className="pointer-events-none absolute right-4 top-4 h-12 w-12 fill-primary/[0.08] transition-colors duration-300 group-hover:fill-primary/[0.16]"
+      />
+
+      <div className="flex items-center gap-2">
+        <div className="flex" aria-label={`${review.stars} out of 5 stars`}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <Star
+              key={i}
+              className={`h-4 w-4 ${i <= review.stars ? "fill-amber-400 text-amber-400" : "fill-gray-100 text-gray-200"}`}
+            />
+          ))}
         </div>
+        <span className="text-xs font-semibold text-gray-500">{review.stars.toFixed(1)}</span>
       </div>
-      <div className="flex items-center mb-4 mt-4">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Star
-            key={i}
-            className={`w-5 h-5 ${i <= review.stars ? "text-yellow-400 fill-current" : "text-gray-200"}`}
-          />
-        ))}
-      </div>
-      <Quote className="w-8 h-8 text-primary mb-4 opacity-50" />
-      <p className="text-gray-700 mb-6 leading-relaxed">
-        &ldquo;{review.review}&rdquo;
-      </p>
-      <div className="border-t border-gray-100 pt-4">
-        <h4 className="font-semibold text-gray-900">{displayName}</h4>
-        {(review.business || review.address) && (
-          <p className="text-sm text-gray-600">
-            {review.business || ""}
-            {review.business && review.address ? ", " : ""}
-            {review.address || ""}
-          </p>
-        )}
-      </div>
-    </div>
+
+      <blockquote className="relative mt-4">
+        <p className={`text-[15px] leading-relaxed text-gray-700 ${isLong && !expanded ? "line-clamp-5" : ""}`}>
+          {review.review}
+        </p>
+        {isLong ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="mt-2 text-sm font-medium text-primary hover:underline"
+          >
+            {expanded ? "Show less" : "Read more"}
+          </button>
+        ) : null}
+      </blockquote>
+
+      <figcaption className="mt-5 flex items-center gap-3 border-t border-dashed border-gray-200 pt-4">
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${toneOf(displayName)}`}
+        >
+          {initialsOf(displayName)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-gray-900">{displayName}</p>
+          {review.business || review.address ? (
+            <p className="flex items-center gap-1 truncate text-xs text-gray-500">
+              {review.business ? <span className="truncate">{review.business}</span> : null}
+              {review.business && review.address ? <span aria-hidden>·</span> : null}
+              {review.address ? (
+                <span className="inline-flex items-center gap-0.5 truncate">
+                  <MapPin className="h-3 w-3 shrink-0" />
+                  {review.address}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+      </figcaption>
+    </figure>
   );
 }
 

@@ -294,7 +294,7 @@ export default function AdminLandingReviewsPage() {
                     </TableCell>
                     <TableCell>
                       <p className="whitespace-pre-wrap text-sm">
-                        {review.review}
+                        {review.review || <span className="italic text-muted-foreground">(rating only, no message)</span>}
                       </p>
                       {review.suggestions && (
                         <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">

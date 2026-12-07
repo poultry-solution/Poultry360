@@ -165,6 +165,65 @@ describe("Reminders API", () => {
       expect(wrongFarm.body.message).toMatch(/not in the chosen farm/i);
     });
 
+    it("links a farmer reminder to own Sales Ledger party or supplier, and a hatchery one to own supplier", async () => {
+      const customer = await prisma.customer.create({ data: { name: "Ram Traders", phone: "9800000001", userId: farmerId } });
+      const otherCustomer = await prisma.customer.create({ data: { name: "Not mine", userId: otherOwnerId } });
+      const supplier = await prisma.dealer.create({ data: { name: "Feed Supplier", contact: "9800000002", userId: farmerId } });
+      const otherSupplier = await prisma.dealer.create({ data: { name: "Not mine", contact: "1", userId: otherOwnerId } });
+      const hSupplier = await prisma.hatcherySupplier.create({
+        data: { hatcheryOwnerId: ownerId, name: `Egg tray ${suffix}`, contact: "9800000003" },
+      });
+      const otherHSupplier = await prisma.hatcherySupplier.create({
+        data: { hatcheryOwnerId: otherOwnerId, name: `Other ${suffix}` },
+      });
+      const at = inMinutes(30);
+
+      const party = await farmer.post("/reminders", { title: "Collect", reminderDate: at, farmerCustomerId: customer.id });
+      expect(party.status).toBe(201);
+      expect(party.body.data.farmerCustomer).toMatchObject({ id: customer.id, name: "Ram Traders" });
+      const sup = await farmer.post("/reminders", { title: "Pay", reminderDate: at, farmerSupplierId: supplier.id });
+      expect(sup.status).toBe(201);
+      expect(sup.body.data.farmerSupplier).toMatchObject({ id: supplier.id, name: "Feed Supplier" });
+
+      // Editing keeps working, and can switch the link.
+      const moved = await farmer.patch(`/reminders/${party.body.data.id}`, {
+        title: "Collect", reminderDate: at, farmerSupplierId: supplier.id,
+      });
+      expect(moved.status).toBe(200);
+      expect(moved.body.data.farmerCustomerId).toBeNull();
+      expect(moved.body.data.farmerSupplierId).toBe(supplier.id);
+
+      expect((await farmer.post("/reminders", { title: "T", reminderDate: at, farmerCustomerId: otherCustomer.id })).status).toBe(404);
+      expect((await farmer.post("/reminders", { title: "T", reminderDate: at, farmerSupplierId: otherSupplier.id })).status).toBe(404);
+      const two = await farmer.post("/reminders", {
+        title: "T", reminderDate: at, farmerCustomerId: customer.id, batchId: farmBatchId,
+      });
+      expect(two.status).toBe(400);
+      expect(
+        (await farmer.post("/reminders", { title: "T", reminderDate: at, farmerCustomerId: customer.id, farmerSupplierId: supplier.id })).status
+      ).toBe(400);
+      expect((await farmer.post("/reminders", { title: "T", reminderDate: at, hatcherySupplierId: hSupplier.id })).status).toBe(400);
+
+      const hs = await owner.post("/reminders", { title: "Pay trays", reminderDate: at, hatcherySupplierId: hSupplier.id });
+      expect(hs.status).toBe(201);
+      expect(hs.body.data.hatcherySupplier).toMatchObject({ id: hSupplier.id, contact: "9800000003" });
+      expect((await owner.post("/reminders", { title: "T", reminderDate: at, hatcherySupplierId: otherHSupplier.id })).status).toBe(404);
+      expect(
+        (await owner.post("/reminders", { title: "T", reminderDate: at, hatcherySupplierId: hSupplier.id, hatcheryPartyId: ownPartyId })).status
+      ).toBe(400);
+      expect((await owner.post("/reminders", { title: "T", reminderDate: at, farmerCustomerId: customer.id })).status).toBe(400);
+
+      // The list shows the linked names.
+      const list = await farmer.get("/reminders");
+      expect(list.status).toBe(200);
+      expect(JSON.stringify(list.body)).toContain("Feed Supplier");
+
+      // Deleting the supplier keeps the reminder, without the link.
+      await prisma.hatcherySupplier.delete({ where: { id: hSupplier.id } });
+      const after = await prisma.reminder.findUnique({ where: { id: hs.body.data.id } });
+      expect(after?.hatcherySupplierId).toBeNull();
+    });
+
     it("needs at least one person for Pick people, and only own active staff", async () => {
       expect((await owner.post("/reminders", { title: "T", reminderDate: inMinutes(5), audience: "SELECTED", staffIds: [] })).status).toBe(400);
       const bad = await owner.post("/reminders", { title: "T", reminderDate: inMinutes(5), audience: "SELECTED", staffIds: ["not-a-staff"] });

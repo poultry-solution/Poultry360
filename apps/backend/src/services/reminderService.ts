@@ -83,6 +83,9 @@ export const reminderInclude = {
   hatcheryParty: { select: { id: true, name: true } },
   dealerCustomer: { select: { id: true, name: true, phone: true, archivedAt: true } },
   dealerManualCompany: { select: { id: true, name: true, phone: true, archivedAt: true } },
+  farmerCustomer: { select: { id: true, name: true, phone: true } },
+  farmerSupplier: { select: { id: true, name: true, contact: true } },
+  hatcherySupplier: { select: { id: true, name: true, contact: true } },
   createdByStaff: { select: { id: true, name: true } },
   doneByStaff: { select: { id: true, name: true } },
   recipients: { select: { staffUser: { select: { id: true, name: true, isActive: true } } } },
@@ -278,6 +281,9 @@ export interface ReminderInput {
   hatcheryPartyId?: unknown;
   dealerCustomerId?: unknown;
   dealerManualCompanyId?: unknown;
+  farmerCustomerId?: unknown;
+  farmerSupplierId?: unknown;
+  hatcherySupplierId?: unknown;
   amount?: unknown;
   audience?: unknown;
   notifyOwner?: unknown;
@@ -333,6 +339,9 @@ type Links = {
   hatcheryPartyId: string | null;
   dealerCustomerId: string | null;
   dealerManualCompanyId: string | null;
+  farmerCustomerId: string | null;
+  farmerSupplierId: string | null;
+  hatcherySupplierId: string | null;
 };
 
 async function checkLinks(ownerId: string, module: ReminderModule, input: ReminderInput): Promise<Links> {
@@ -344,12 +353,19 @@ async function checkLinks(ownerId: string, module: ReminderModule, input: Remind
     hatcheryPartyId: optionalId(input.hatcheryPartyId),
     dealerCustomerId: optionalId(input.dealerCustomerId),
     dealerManualCompanyId: optionalId(input.dealerManualCompanyId),
+    farmerCustomerId: optionalId(input.farmerCustomerId),
+    farmerSupplierId: optionalId(input.farmerSupplierId),
+    hatcherySupplierId: optionalId(input.hatcherySupplierId),
   };
   const notForThis = () => new ReminderError(400, "This link is not for this account");
   const hasDealerLink = Boolean(links.dealerCustomerId || links.dealerManualCompanyId);
+  const hasFarmerPartyLink = Boolean(links.farmerCustomerId || links.farmerSupplierId);
 
   if (module === ReminderModule.DEALER) {
-    if (links.farmId || links.batchId || links.hatcheryBatchId || links.incubationId || links.hatcheryPartyId) {
+    if (
+      links.farmId || links.batchId || links.hatcheryBatchId || links.incubationId || links.hatcheryPartyId ||
+      hasFarmerPartyLink || links.hatcherySupplierId
+    ) {
       throw notForThis();
     }
     if (links.dealerCustomerId && links.dealerManualCompanyId) throw new ReminderError(400, "Link to only one thing");
@@ -373,7 +389,26 @@ async function checkLinks(ownerId: string, module: ReminderModule, input: Remind
   if (hasDealerLink) throw notForThis();
 
   if (module === ReminderModule.FARMER) {
-    if (links.hatcheryBatchId || links.incubationId || links.hatcheryPartyId) throw notForThis();
+    if (links.hatcheryBatchId || links.incubationId || links.hatcheryPartyId || links.hatcherySupplierId) {
+      throw notForThis();
+    }
+    // One thing only: a farm/batch, a Sales Ledger party, or a supplier.
+    const picked = [links.farmId || links.batchId, links.farmerCustomerId, links.farmerSupplierId].filter(Boolean);
+    if (picked.length > 1) throw new ReminderError(400, "Link to only one thing");
+    if (links.farmerCustomerId) {
+      const found = await prisma.customer.findFirst({
+        where: { id: links.farmerCustomerId, userId: ownerId },
+        select: { id: true },
+      });
+      if (!found) throw new ReminderError(404, "Customer not found");
+    }
+    if (links.farmerSupplierId) {
+      const found = await prisma.dealer.findFirst({
+        where: { id: links.farmerSupplierId, userId: ownerId },
+        select: { id: true },
+      });
+      if (!found) throw new ReminderError(404, "Supplier not found");
+    }
     if (links.batchId) {
       const batch = await prisma.batch.findFirst({
         where: { id: links.batchId, farm: { ownerId } },
@@ -392,8 +427,10 @@ async function checkLinks(ownerId: string, module: ReminderModule, input: Remind
   }
 
   // HATCHERY
-  if (links.farmId || links.batchId) throw notForThis();
-  const picked = [links.hatcheryBatchId, links.incubationId, links.hatcheryPartyId].filter(Boolean);
+  if (links.farmId || links.batchId || hasFarmerPartyLink) throw notForThis();
+  const picked = [links.hatcheryBatchId, links.incubationId, links.hatcheryPartyId, links.hatcherySupplierId].filter(
+    Boolean
+  );
   if (picked.length > 1) throw new ReminderError(400, "Link to only one thing");
   if (links.hatcheryBatchId) {
     const found = await prisma.hatcheryBatch.findFirst({
@@ -415,6 +452,13 @@ async function checkLinks(ownerId: string, module: ReminderModule, input: Remind
       select: { id: true },
     });
     if (!found) throw new ReminderError(404, "Party not found");
+  }
+  if (links.hatcherySupplierId) {
+    const found = await prisma.hatcherySupplier.findFirst({
+      where: { id: links.hatcherySupplierId, hatcheryOwnerId: ownerId },
+      select: { id: true },
+    });
+    if (!found) throw new ReminderError(404, "Supplier not found");
   }
   return links;
 }
@@ -675,6 +719,9 @@ export async function markReminderDone(actor: ReminderActor, id: string) {
             hatcheryPartyId: reminder.hatcheryPartyId,
             dealerCustomerId: reminder.dealerCustomerId,
             dealerManualCompanyId: reminder.dealerManualCompanyId,
+            farmerCustomerId: reminder.farmerCustomerId,
+            farmerSupplierId: reminder.farmerSupplierId,
+            hatcherySupplierId: reminder.hatcherySupplierId,
             amount: reminder.amount,
             audience: reminder.audience,
             notifyOwner: reminder.notifyOwner,

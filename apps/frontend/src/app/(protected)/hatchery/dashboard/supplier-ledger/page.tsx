@@ -13,6 +13,7 @@ import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Badge } from "@/common/components/ui/badge";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
+import { RemindMeButton } from "@/components/reminders/RemindMeButton";
 import { toast } from "sonner";
 import {
   Truck,
@@ -52,6 +53,7 @@ import { toNepalDayAd, getNepalTodayAd } from "@/common/lib/nepali-date";
 import {
   useGetHatcherySuppliers,
   useGetHatcherySupplierStatistics,
+  useGetHatcherySupplierById,
   useGetHatcherySupplierTransactions,
   useCreateHatcherySupplier,
   useUpdateHatcherySupplier,
@@ -147,6 +149,11 @@ export default function HatcherySupplierLedgerPage() {
   );
 
   const [activeSupplierId, setActiveSupplierId] = useState<string>("");
+  // Opened from a reminder (?supplierId=...): show that supplier first.
+  useEffect(() => {
+    const fromLink = new URLSearchParams(window.location.search).get("supplierId");
+    if (fromLink) setActiveSupplierId(fromLink);
+  }, []);
   const [activeTab, setActiveTab] = useState<"purchases" | "payments">(
     "purchases"
   );
@@ -325,8 +332,12 @@ export default function HatcherySupplierLedgerPage() {
       summary: [{ label: "Current balance", value: formatRupeesExact(activeSupplier?.balance || 0) }, { label: "Records", value: rows.length }],
     };
   };
-  const activeSupplier =
-    suppliers.find((sup: any) => sup.id === activeSupplierId) || null;
+  const supplierOnPage = suppliers.find((sup: any) => sup.id === activeSupplierId) || null;
+  // A supplier opened from a link may not be on this page of the list.
+  const { data: activeSupplierRes } = useGetHatcherySupplierById(
+    supplierOnPage ? null : activeSupplierId || null
+  );
+  const activeSupplier = supplierOnPage || activeSupplierRes?.data || null;
   const supplierTotalPages = Math.max(
     1,
     Math.ceil(
@@ -378,7 +389,8 @@ export default function HatcherySupplierLedgerPage() {
   // supplier deleted" case is handled directly in the supplier-delete
   // handler, which nulls `activeSupplierId` itself.
   useEffect(() => {
-    if (!activeSupplierId && suppliers.length > 0) {
+    // Skip when a reminder link names the supplier to open.
+    if (!activeSupplierId && suppliers.length > 0 && !new URLSearchParams(window.location.search).get("supplierId")) {
       setActiveSupplierId(suppliers[0].id);
     }
   }, [suppliers, activeSupplierId]);
@@ -1038,6 +1050,15 @@ export default function HatcherySupplierLedgerPage() {
                       title={`${activeSupplier.name} statement`}
                       fileName={`${activeSupplier.name}-statement`}
                       getData={downloadSupplierStatement}
+                      className="h-9"
+                    />
+                  ) : null}
+                  {activeSupplier ? (
+                    <RemindMeButton
+                      module="hatchery"
+                      link={{ hatcherySupplierId: activeSupplier.id }}
+                      linkName={activeSupplier.name}
+                      defaultTitle={`Pay ${activeSupplier.name}`}
                       className="h-9"
                     />
                   ) : null}

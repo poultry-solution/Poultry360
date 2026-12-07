@@ -24,6 +24,8 @@ const rupees = (value: unknown) => `रू ${Math.round(Number(value)).toLocaleS
 export function reminderUrl(r: ReminderWithLinks): string {
   if (r.module === ReminderModule.FARMER) {
     if (r.batch) return `/farmer/dashboard/batches/${r.batch.id}`;
+    if (r.farmerCustomer) return `/farmer/dashboard/sales-ledger/party/${r.farmerCustomer.id}`;
+    if (r.farmerSupplier) return `/farmer/dashboard/supplier-ledger/${r.farmerSupplier.id}`;
     return HOME_URL.FARMER;
   }
   if (r.module === ReminderModule.DEALER) {
@@ -34,12 +36,15 @@ export function reminderUrl(r: ReminderWithLinks): string {
   if (r.hatcheryBatch) return `/hatchery/dashboard/batches/${r.hatcheryBatch.id}`;
   if (r.incubation) return `/hatchery/dashboard/incubations/${r.incubation.id}`;
   if (r.hatcheryParty) return `/hatchery/dashboard/parties/${r.hatcheryParty.id}`;
+  if (r.hatcherySupplier) return `/hatchery/dashboard/supplier-ledger?supplierId=${r.hatcherySupplier.id}`;
   return HOME_URL[r.module];
 }
 
 /** "Farm A - B-12", "IN-009", "Ram Traders" … or "" when not linked. */
 export function reminderContext(r: ReminderWithLinks): string {
   if (r.module === ReminderModule.FARMER) {
+    if (r.farmerCustomer) return r.farmerCustomer.name;
+    if (r.farmerSupplier) return r.farmerSupplier.name;
     return [r.farm?.name, r.batch?.batchNumber].filter(Boolean).join(" - ");
   }
   if (r.module === ReminderModule.DEALER) {
@@ -50,7 +55,7 @@ export function reminderContext(r: ReminderWithLinks): string {
         : "";
     return [who, r.amount != null ? rupees(r.amount) : ""].filter(Boolean).join(" · ");
   }
-  return r.hatcheryBatch?.code ?? r.incubation?.code ?? r.hatcheryParty?.name ?? "";
+  return r.hatcheryBatch?.code ?? r.incubation?.code ?? r.hatcheryParty?.name ?? r.hatcherySupplier?.name ?? "";
 }
 
 /**
@@ -88,6 +93,9 @@ async function sendOne(r: ReminderWithLinks) {
     hatcheryPartyId: r.hatcheryPartyId,
     dealerCustomerId: r.dealerCustomerId,
     dealerManualCompanyId: r.dealerManualCompanyId,
+    farmerCustomerId: r.farmerCustomerId,
+    farmerSupplierId: r.farmerSupplierId,
+    hatcherySupplierId: r.hatcherySupplierId,
   };
 
   if (r.notifyOwner) {
