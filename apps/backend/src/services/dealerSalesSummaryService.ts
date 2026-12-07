@@ -63,9 +63,11 @@ export async function computeDealerSalesSummary(
   ]);
 
   const customerIds = grouped.map((g) => g.customerId).filter((id): id is string => !!id);
+  // Tenant isolation: scope by this owner's manual customers so a leaked id
+  // from another dealer cannot surface another business's customer name.
   const customers = customerIds.length
     ? await prisma.customer.findMany({
-        where: { id: { in: customerIds } },
+        where: { id: { in: customerIds }, userId, farmerId: null },
         select: { id: true, name: true },
       })
     : [];

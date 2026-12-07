@@ -58,9 +58,11 @@ export async function computeDealerPurchaseSummary(
   ]);
 
   const supplierIds = grouped.map((g) => g.manualCompanyId);
+  // Tenant isolation: scope name lookup by this dealer so a leaked id cannot
+  // surface another dealer's supplier name.
   const suppliers = supplierIds.length
     ? await prisma.dealerManualCompany.findMany({
-        where: { id: { in: supplierIds } },
+        where: { id: { in: supplierIds }, dealerId: dealer.id },
         select: { id: true, name: true },
       })
     : [];

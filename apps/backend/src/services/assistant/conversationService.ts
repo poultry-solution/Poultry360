@@ -39,6 +39,9 @@ function currentConversationActorFilter(actor: ActorKey) {
   return {
     userId: actor.userId,
     actorStaffId,
+    // Phase 5 retention: soft-archived rows are terminal history, not
+    // resumable chats. Exclude them from "current" lookups.
+    archivedAt: null,
   } as const;
 }
 

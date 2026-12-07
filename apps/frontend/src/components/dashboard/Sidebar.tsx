@@ -28,6 +28,7 @@ import {
   Star,
   Settings,
   PlayCircle,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
 import { useAuth } from "@/common/store/store";
@@ -398,6 +399,11 @@ const adminNavigation: NavigationItem[] = [
     nameKey: "sidebar.nav.reviews",
     href: "/admin/dashboard/reviews",
     icon: Star,
+  },
+  {
+    nameKey: "AI Assistant",
+    href: "/admin/dashboard/assistant",
+    icon: Sparkles,
   },
   {
     nameKey: "Blog",

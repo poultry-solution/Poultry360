@@ -53,6 +53,13 @@ export async function executeTool(
     };
   }
 
+  // Dev-time defense-in-depth check: scope anchor must be populated. Every
+  // service relies on `ctx.userId` as its tenant key. If a caller ever built
+  // a context without it, services would query unscoped and leak across
+  // tenants. This is an invariant the controller guarantees; the warning
+  // just catches regressions early.
+  assertCtxScoped(name, ctx);
+
   try {
     const result = await tool.handler(ctx, parsed.data);
 
@@ -77,4 +84,19 @@ export async function executeTool(
       },
     };
   }
+}
+
+function assertCtxScoped(toolName: string, ctx: ToolContext): void {
+  const missing: string[] = [];
+  if (!ctx.userId) missing.push("userId");
+  if (!ctx.role) missing.push("role");
+  if (!ctx.actorType) missing.push("actorType");
+  if (missing.length === 0) return;
+  // In production: log loudly. We don't throw — keeping the service's own
+  // scope-first rule (see services/assistant/README.md) as the authoritative
+  // defense. This warning catches controller regressions that produce an
+  // under-populated ctx.
+  console.error(
+    `[assistant] tool "${toolName}" called with un-scoped ctx; missing: ${missing.join(", ")}`,
+  );
 }

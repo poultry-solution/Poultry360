@@ -9,6 +9,7 @@ import {
 import { postDebugInvoke } from "../controller/assistantDebugController";
 import { authMiddleware } from "../middelware/middelware";
 import { assistantAccessMiddleware } from "../middelware/assistantAccessMiddleware";
+import { assistantChatLimiter } from "../middelware/assistantRateLimiter";
 
 const router = Router();
 
@@ -18,7 +19,7 @@ router.use((req, res, next) => authMiddleware(req, res, next));
 // with a boolean; the widget silently hides when enabled=false.
 router.get("/access", getAccess);
 
-router.post("/chat", assistantAccessMiddleware, postChat);
+router.post("/chat", assistantAccessMiddleware, assistantChatLimiter, postChat);
 router.get("/current", assistantAccessMiddleware, getCurrent);
 router.delete("/current", assistantAccessMiddleware, deleteCurrent);
 

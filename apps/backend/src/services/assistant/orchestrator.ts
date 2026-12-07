@@ -144,18 +144,30 @@ export async function runOrchestrator(params: {
 
     // If it was a plain text reply, we're done.
     if (parsed.content.type === "text") {
+      const costCents = computeCostCents(totalTokensIn, totalTokensOut);
       await recordConversationUsage({
         conversationId: conversation.id,
         addTokensIn: totalTokensIn,
         addTokensOut: totalTokensOut,
-        addCostCents: computeCostCents(totalTokensIn, totalTokensOut),
+        addCostCents: costCents,
+      });
+      const totalLatencyMs = Date.now() - overallStart;
+      logTurn({
+        convId: conversation.id,
+        userId: ctx.userId,
+        model: ASSISTANT_MODEL,
+        toolCallsCount,
+        tokensIn: totalTokensIn,
+        tokensOut: totalTokensOut,
+        costCents,
+        latencyMs: totalLatencyMs,
       });
       return {
         conversationId: conversation.id,
         reply: {
           text: parsed.content.text,
           toolCallsCount,
-          latencyMs: Date.now() - overallStart,
+          latencyMs: totalLatencyMs,
         },
         tokensIn: totalTokensIn,
         tokensOut: totalTokensOut,
@@ -166,6 +178,20 @@ export async function runOrchestrator(params: {
     toolCallsCount += parsed.content.calls.length;
     for (const call of parsed.content.calls) {
       const result = await executeTool(call.name, call.args, ctx);
+      if (!result.ok) {
+        console.log(
+          JSON.stringify({
+            level: "warn",
+            ts: new Date().toISOString(),
+            service: "assistant",
+            event: "tool_error",
+            convId: conversation.id,
+            userId: ctx.userId,
+            toolName: call.name,
+            errorCode: result.error.code,
+          }),
+        );
+      }
       const toolResultContent: StoredMessage["content"] = {
         type: "tool_result",
         tool_call_id: call.id,
@@ -195,22 +221,57 @@ export async function runOrchestrator(params: {
     tokensOut: 0,
     error: "max_iterations_reached",
   });
+  const costCents = computeCostCents(totalTokensIn, totalTokensOut);
   await recordConversationUsage({
     conversationId: conversation.id,
     addTokensIn: totalTokensIn,
     addTokensOut: totalTokensOut,
-    addCostCents: computeCostCents(totalTokensIn, totalTokensOut),
+    addCostCents: costCents,
+  });
+  const totalLatencyMs = Date.now() - overallStart;
+  logTurn({
+    convId: conversation.id,
+    userId: ctx.userId,
+    model: ASSISTANT_MODEL,
+    toolCallsCount,
+    tokensIn: totalTokensIn,
+    tokensOut: totalTokensOut,
+    costCents,
+    latencyMs: totalLatencyMs,
+    errorCode: "max_iterations_reached",
   });
   return {
     conversationId: conversation.id,
     reply: {
       text: giveUp,
       toolCallsCount,
-      latencyMs: Date.now() - overallStart,
+      latencyMs: totalLatencyMs,
     },
     tokensIn: totalTokensIn,
     tokensOut: totalTokensOut,
   };
+}
+
+function logTurn(params: {
+  convId: string;
+  userId: string;
+  model: string;
+  toolCallsCount: number;
+  tokensIn: number;
+  tokensOut: number;
+  costCents: number;
+  latencyMs: number;
+  errorCode?: string;
+}): void {
+  console.log(
+    JSON.stringify({
+      level: params.errorCode ? "warn" : "info",
+      ts: new Date().toISOString(),
+      service: "assistant",
+      event: "turn",
+      ...params,
+    }),
+  );
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────

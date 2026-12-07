@@ -4,6 +4,11 @@ import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
+import {
+  CircuitOpenError,
+  isOpen as isCircuitOpen,
+  recordOutcome,
+} from "../guardrails/circuitBreaker";
 
 /**
  * Thin wrapper around the OpenAI SDK for the assistant.
@@ -49,6 +54,8 @@ export async function createChatCompletion(params: {
   messages: ChatCompletionMessageParam[];
   tools?: ChatCompletionTool[];
 }): Promise<ChatCompletion> {
+  if (isCircuitOpen()) throw new CircuitOpenError();
+
   const client = getClient();
   const request = {
     model: MODEL,
@@ -59,15 +66,29 @@ export async function createChatCompletion(params: {
   };
 
   try {
-    return await client.chat.completions.create(request, {
+    const response = await attemptCompletion(client, request);
+    recordOutcome(true);
+    return response;
+  } catch (error) {
+    recordOutcome(false);
+    throw error;
+  }
+}
+
+async function attemptCompletion(
+  client: OpenAI,
+  request: Parameters<OpenAI["chat"]["completions"]["create"]>[0],
+): Promise<ChatCompletion> {
+  try {
+    return (await client.chat.completions.create(request, {
       timeout: REQUEST_TIMEOUT_MS,
-    });
+    })) as ChatCompletion;
   } catch (error: any) {
     if (!isTransient(error)) throw error;
     await sleep(RETRY_DELAY_MS);
-    return client.chat.completions.create(request, {
+    return (await client.chat.completions.create(request, {
       timeout: REQUEST_TIMEOUT_MS,
-    });
+    })) as ChatCompletion;
   }
 }
 
@@ -80,6 +101,8 @@ export async function createTextCompletion(params: {
   user: string;
   maxTokens?: number;
 }): Promise<{ text: string; tokensIn: number; tokensOut: number }> {
+  if (isCircuitOpen()) throw new CircuitOpenError();
+
   const client = getClient();
   const request = {
     model: MODEL,
@@ -90,9 +113,16 @@ export async function createTextCompletion(params: {
     max_tokens: params.maxTokens ?? 500,
   };
 
-  const response = await client.chat.completions.create(request, {
-    timeout: REQUEST_TIMEOUT_MS,
-  });
+  let response: ChatCompletion;
+  try {
+    response = (await client.chat.completions.create(request, {
+      timeout: REQUEST_TIMEOUT_MS,
+    })) as ChatCompletion;
+    recordOutcome(true);
+  } catch (error) {
+    recordOutcome(false);
+    throw error;
+  }
 
   return {
     text: response.choices[0]?.message?.content ?? "",

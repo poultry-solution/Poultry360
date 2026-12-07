@@ -7,6 +7,7 @@ import {
   ACCOUNT_FEATURE_KEYS,
   isAccountFeatureEnabled,
 } from "../services/accountFeatureService";
+import prisma from "../utils/prisma";
 import {
   OpenAiKeyMissingError,
   runOrchestrator,
@@ -15,7 +16,16 @@ import {
   deleteCurrentConversation,
   loadCurrentConversation,
 } from "../services/assistant/conversationService";
+import {
+  getMonthlyCostCents,
+  isOverMonthlyCap,
+  justCrossed80Percent,
+} from "../services/assistant/guardrails/costTracker";
+import { CircuitOpenError } from "../services/assistant/guardrails/circuitBreaker";
+import { writeBusinessAudit } from "../services/businessAuditService";
 import type { ToolContext } from "../services/assistant/tools/types";
+
+const COST_THRESHOLD_80_ACTION = "ASSISTANT_COST_THRESHOLD_80";
 
 /**
  * Build the trusted actor identity from the authenticated request. Shared by
@@ -127,11 +137,26 @@ export const postChat = async (
     todayBs: getNepalBsTodayString(),
   };
 
+  // Cost cap check — before we spend tokens. Per-owner monthly budget.
+  const capStatusBefore = await isOverMonthlyCap(req.userId!);
+  if (capStatusBefore.over) {
+    return res.status(503).json({
+      success: false,
+      code: "ASSISTANT_BUDGET_REACHED",
+      message: "Your business reached this month's AI budget. Ask your admin.",
+    });
+  }
+
   try {
     const result = await runOrchestrator({
       ctx,
       userMessage: parsed.data.message,
     });
+
+    // After a successful turn, see if we just crossed 80% for the first
+    // time this month. Idempotent via an existence check on BusinessAudit.
+    await maybeWarn80Percent(req, capStatusBefore.usedCents, capStatusBefore.capCents);
+
     return res.status(200).json({ success: true, data: result });
   } catch (error: any) {
     if (error instanceof OpenAiKeyMissingError) {
@@ -140,6 +165,13 @@ export const postChat = async (
         success: false,
         code: "ASSISTANT_UNAVAILABLE",
         message: "Assistant is not configured on this environment.",
+      });
+    }
+    if (error instanceof CircuitOpenError) {
+      return res.status(503).json({
+        success: false,
+        code: "ASSISTANT_UNAVAILABLE",
+        message: "Assistant is briefly unavailable. Try again in a few minutes.",
       });
     }
     if (isOpenAiUpstreamError(error)) {
@@ -157,6 +189,42 @@ export const postChat = async (
     });
   }
 };
+
+async function maybeWarn80Percent(
+  req: Request,
+  prevCents: number,
+  capCents: number,
+): Promise<void> {
+  try {
+    const nowCents = await getMonthlyCostCents(req.userId!);
+    if (!justCrossed80Percent(prevCents, nowCents, capCents)) return;
+
+    // Idempotent: one warning per owner per calendar month.
+    const monthStart = new Date(
+      Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
+    );
+    const existing = await prisma.businessAuditLog.findFirst({
+      where: {
+        accountOwnerId: req.userId!,
+        action: COST_THRESHOLD_80_ACTION,
+        createdAt: { gte: monthStart },
+      },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    await writeBusinessAudit(req, {
+      action: COST_THRESHOLD_80_ACTION,
+      targetType: "AssistantCostCap",
+      targetId: req.userId!,
+      description: `Assistant monthly spend crossed 80% (used ${nowCents}¢ of ${capCents}¢).`,
+      businessType: req.role ?? "ACCOUNT",
+      metadata: { usedCents: nowCents, capCents },
+    });
+  } catch (error) {
+    console.error("assistant cost warn:", error);
+  }
+}
 
 function isOpenAiUpstreamError(error: any): boolean {
   if (!error) return false;

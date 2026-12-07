@@ -6,6 +6,7 @@ import { createServer } from "http";
 import routes from "./router/index";
 import { startReminderDispatcher } from "./services/reminderDispatcher";
 import { startBusinessAuditArchiver } from "./services/businessAuditService";
+import { startAssistantRetention } from "./services/assistant/retention";
 import { trustedGeoHeaderSource, trustedProxyHops } from "./config/auditSecurity";
 
 
@@ -85,6 +86,7 @@ if (process.env.NODE_ENV !== 'test') {
     console.log(`Server is running on port ${PORT}`);
     startReminderDispatcher(60_000);
     startBusinessAuditArchiver();
+    startAssistantRetention();
   });
 
   // Graceful shutdown
