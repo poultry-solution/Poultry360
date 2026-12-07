@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Sidebar, { dealerNavigation } from "@/components/dashboard/Sidebar";
 import Topbar from "@/components/dashboard/Topbar";
 import { MobileNavSheet } from "@/components/dashboard/MobileNavSheet";
+import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { useAuthStore } from "@/common/store/store";
 
 export default function DealerDashboardLayout({
@@ -52,6 +53,9 @@ export default function DealerDashboardLayout({
 
       {/* Mobile Navigation - FAB + Sheet */}
       <MobileNavSheet navigation={dealerNavigation} title="Navigation" />
+
+      {/* AI assistant widget — silent-hides when access flag is off */}
+      <AssistantWidget />
     </div>
   );
 }

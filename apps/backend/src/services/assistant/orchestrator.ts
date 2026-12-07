@@ -8,7 +8,7 @@ import { getNepalBsTodayString } from "../../utils/nepalBsDate";
 import { getAccountBusiness } from "../staffAccountService";
 import {
   appendMessage,
-  getOrCreateConversation,
+  getOrCreateCurrentConversation,
   loadContextMessages,
   recordConversationUsage,
 } from "./conversationService";
@@ -61,15 +61,13 @@ export interface ChatReply {
 
 export async function runOrchestrator(params: {
   ctx: ToolContext;
-  conversationId?: string;
   userMessage: string;
 }): Promise<ChatReply> {
   const { ctx, userMessage } = params;
   const overallStart = Date.now();
 
-  // 1. Open / resume the conversation.
-  const conversation = await getOrCreateConversation({
-    requestedId: params.conversationId,
+  // 1. Open / resume the actor's single active conversation.
+  const conversation = await getOrCreateCurrentConversation({
     userId: ctx.userId,
     role: ctx.role,
     actorType: ctx.actorType,

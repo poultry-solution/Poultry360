@@ -1,6 +1,11 @@
 import { Router } from "express";
 import { UserRole } from "@prisma/client";
-import { postChat } from "../controller/assistantController";
+import {
+  deleteCurrent,
+  getAccess,
+  getCurrent,
+  postChat,
+} from "../controller/assistantController";
 import { postDebugInvoke } from "../controller/assistantDebugController";
 import { authMiddleware } from "../middelware/middelware";
 import { assistantAccessMiddleware } from "../middelware/assistantAccessMiddleware";
@@ -8,7 +13,14 @@ import { assistantAccessMiddleware } from "../middelware/assistantAccessMiddlewa
 const router = Router();
 
 router.use((req, res, next) => authMiddleware(req, res, next));
+
+// Access probe — MUST NOT run through assistantAccessMiddleware. Always 200
+// with a boolean; the widget silently hides when enabled=false.
+router.get("/access", getAccess);
+
 router.post("/chat", assistantAccessMiddleware, postChat);
+router.get("/current", assistantAccessMiddleware, getCurrent);
+router.delete("/current", assistantAccessMiddleware, deleteCurrent);
 
 // Dev-only tool-invocation endpoint. Not attached in production builds;
 // additionally guarded by SUPER_ADMIN auth even in dev. See

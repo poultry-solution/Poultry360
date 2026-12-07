@@ -15,32 +15,105 @@ import type { MessageContent, StoredMessage } from "./messageContent";
 
 const HISTORY_LIMIT = 20;
 
-export async function getOrCreateConversation(params: {
-  requestedId?: string;
+interface ActorKey {
   userId: string;
   role: UserRole;
   actorType: "USER" | "STAFF";
   staffUserId?: string;
   businessId?: string;
-}): Promise<AssistantConversation> {
-  if (params.requestedId) {
-    const existing = await prisma.assistantConversation.findUnique({
-      where: { id: params.requestedId },
-    });
-    // Scope guard: a conversation only belongs to the owner it was created for.
-    // If the id is unknown or mis-targeted, we silently start a fresh one so
-    // adversarial IDs leak nothing about other users' conversations.
-    if (existing && existing.userId === params.userId) return existing;
-  }
+}
+
+/**
+ * Phase 4 model: a single active conversation per (userId, actorStaffId). Owner
+ * and each staff member each own one; sending a message appends to it, "new
+ * chat" deletes it and the next message creates a fresh one.
+ *
+ * Multiple rows for the same actor can legitimately exist (Phase 2 left some,
+ * races could create more). We pick the most-recent by lastActiveAt and treat
+ * it as "current"; older rows are harmless orphans that the Phase 5 retention
+ * cron will sweep.
+ */
+function currentConversationActorFilter(actor: ActorKey) {
+  const actorStaffId =
+    actor.actorType === "STAFF" ? actor.staffUserId ?? null : null;
+  return {
+    userId: actor.userId,
+    actorStaffId,
+  } as const;
+}
+
+export async function getOrCreateCurrentConversation(
+  actor: ActorKey,
+): Promise<AssistantConversation> {
+  const where = currentConversationActorFilter(actor);
+  const existing = await prisma.assistantConversation.findFirst({
+    where,
+    orderBy: { lastActiveAt: "desc" },
+  });
+  if (existing) return existing;
 
   return prisma.assistantConversation.create({
     data: {
-      userId: params.userId,
-      roleSnapshot: params.role,
-      actorStaffId: params.actorType === "STAFF" ? params.staffUserId ?? null : null,
-      businessId: params.businessId,
+      userId: actor.userId,
+      roleSnapshot: actor.role,
+      actorStaffId: where.actorStaffId,
+      businessId: actor.businessId,
     },
   });
+}
+
+/**
+ * Hydration for the frontend widget. Returns the actor's most-recent
+ * conversation along with up to `MESSAGE_FETCH_LIMIT` of its stored messages.
+ * `conversation` is `null` when none exists yet — the widget renders an empty
+ * state and the next `POST /chat` creates one.
+ */
+const MESSAGE_FETCH_LIMIT = 50;
+
+export async function loadCurrentConversation(
+  actor: ActorKey,
+): Promise<{
+  conversation: { id: string; lastActiveAt: Date } | null;
+  messages: StoredMessage[];
+}> {
+  const existing = await prisma.assistantConversation.findFirst({
+    where: currentConversationActorFilter(actor),
+    orderBy: { lastActiveAt: "desc" },
+    select: { id: true, lastActiveAt: true },
+  });
+  if (!existing) return { conversation: null, messages: [] };
+
+  const messageRows = await prisma.assistantMessage.findMany({
+    where: { conversationId: existing.id },
+    orderBy: { turn: "asc" },
+    take: MESSAGE_FETCH_LIMIT,
+  });
+
+  return {
+    conversation: { id: existing.id, lastActiveAt: existing.lastActiveAt },
+    messages: messageRows.map(toStored),
+  };
+}
+
+/**
+ * Hard-delete every conversation belonging to this actor so "new chat" is
+ * truly fresh — not the next-most-recent orphan surfacing. Cascade deletes
+ * take care of AssistantMessage rows. Idempotent.
+ */
+export async function deleteCurrentConversation(
+  actor: ActorKey,
+): Promise<{ deletedCount: number }> {
+  const result = await prisma.assistantConversation.deleteMany({
+    where: currentConversationActorFilter(actor),
+  });
+  return { deletedCount: result.count };
+}
+
+function toStored(row: AssistantMessage): StoredMessage {
+  return {
+    role: row.role as StoredMessage["role"],
+    content: row.content as unknown as MessageContent,
+  };
 }
 
 /**
@@ -195,13 +268,6 @@ async function regenerateSummary(
   });
 
   return summary;
-}
-
-function toStored(row: AssistantMessage): StoredMessage {
-  return {
-    role: row.role as StoredMessage["role"],
-    content: row.content as unknown as MessageContent,
-  };
 }
 
 export { HISTORY_LIMIT };
