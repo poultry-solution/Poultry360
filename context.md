@@ -547,7 +547,12 @@ apps/backend/src/
 │   └── assistantDebugController.ts      POST /assistant/_debug/invoke (dev-only)
 ├── router/assistantRoutes.ts            mount; debug route behind NODE_ENV guard
 ├── services/
-│   ├── dealerProfitService.ts           pure compute (controller extraction)
+│   ├── dealerProfitService.ts           compute profit summary (Phase 1 extract)
+│   ├── dealerCustomerService.ts         search / statement / pending dues (Phase 3)
+│   ├── dealerSupplierService.ts         search / statement / pending dues (Phase 3)
+│   ├── dealerSalesSummaryService.ts     totals + top-5 customers (Phase 3)
+│   ├── dealerPurchaseSummaryService.ts  totals + top-5 suppliers (Phase 3)
+│   ├── dealerInventoryService.ts        snapshot + canViewInventoryValues (Phase 3)
 │   └── assistant/
 │       ├── orchestrator.ts              THE LOOP: ≤5 iterations, LLM ↔ tools
 │       ├── conversationService.ts       getOrCreate / append / loadContext / summarise
@@ -558,12 +563,23 @@ apps/backend/src/
 │       │   ├── system_shared.md         base: language mirror, currency, date rules
 │       │   └── system_dealer.md         dealer persona + typical questions
 │       └── tools/
-│           ├── types.ts                 Tool, ToolContext (+staffUserId?), ToolResult
+│           ├── types.ts                 Tool, ToolContext (+staff fields), ToolResult
 │           ├── registry.ts              Map<name,Tool>; registerTool / getToolByName
 │           ├── executor.ts              executeTool(name, args, ctx) — never throws
 │           ├── index.ts                 side-effect imports for every tool
-│           ├── shared/resolve_date_range.ts
-│           └── dealer/get_profit_loss.ts
+│           ├── shared/
+│           │   ├── resolve_date_range.ts
+│           │   ├── find_customer_by_name.ts
+│           │   └── find_supplier_by_name.ts
+│           └── dealer/
+│               ├── get_profit_loss.ts
+│               ├── get_sales_summary.ts
+│               ├── get_purchase_summary.ts
+│               ├── get_cash_balance.ts
+│               ├── get_pending_dues.ts
+│               ├── get_customer_statement.ts
+│               ├── get_supplier_statement.ts
+│               └── get_inventory_snapshot.ts
 ```
 
 ### Request flow — real chat (Phase 2)
@@ -640,4 +656,5 @@ Admin UI auto-renders the per-account toggle for DEALER users via existing `/adm
 - Phase 0 ✅ (commits `05ff95b`, `9de6017`) — access gates + empty tables + stub chat endpoint.
 - Phase 1 ✅ (commit `3d29d0a`) — tool infra + `resolve_date_range` + `get_profit_loss` + dev debug endpoint.
 - Phase 2 ✅ (commit `3d9863c`) — real chat on gpt-4o-mini, orchestrator, conversation persistence + summary, prompt layer. Verified owner + staff paths, slot-filling, language mirror (English + Romanized Nepali).
-- Phase 3 next — full dealer tool bank: customer/supplier statements, pending dues, cash balance, sales/purchase summaries, inventory snapshot, find-by-name helpers.
+- Phase 3 ✅ — full dealer tool bank (8 new tools): `find_customer_by_name`, `find_supplier_by_name`, `get_customer_statement`, `get_supplier_statement`, `get_pending_dues`, `get_cash_balance`, `get_sales_summary`, `get_purchase_summary`, `get_inventory_snapshot`. Five new pure services (`dealerCustomerService`, `dealerSupplierService`, `dealerSalesSummaryService`, `dealerPurchaseSummaryService`, `dealerInventoryService`) back the tools. **Zero controllers refactored** — the plan originally proposed five controller extractions, but every existing HTTP endpoint keeps its original inline code and the new services live beside them, so there is no HTTP-regression surface at all. The hard DRY rule still holds (tool handlers never touch Prisma; they go through the new services). Verified end-to-end for all tools via debug invoke + real chat. One tool-side permission helper (`canViewInventoryValues`) was tried and removed — the inventory tool always returns the value now, matching the dealer-only access model.
+- Phase 4 next — frontend widget. `GET /assistant/access` + bottom-right chat UI + silent-for-unauthorized UX.

@@ -1,4 +1,4 @@
-import { UserRole } from "@prisma/client";
+import { StaffPermission, UserRole } from "@prisma/client";
 import type { z } from "zod";
 
 /**
@@ -13,6 +13,8 @@ export interface ToolContext {
   actorType: "USER" | "STAFF";
   /** Staff identity when actorType === "STAFF"; used for conversation attribution. */
   staffUserId?: string;
+  /** Operational permissions for the staff member; undefined for owner. */
+  staffPermissions?: StaffPermission[];
   now: Date;
   /** Today's BS calendar day as "YYYY-MM-DD" in Nepal wall-clock time. */
   todayBs: string;

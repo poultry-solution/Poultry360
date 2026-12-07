@@ -42,6 +42,7 @@ export const postChat = async (
     businessId: req.businessId,
     actorType: req.actorType ?? "USER",
     staffUserId: req.staffUserId,
+    staffPermissions: req.staffPermissions,
     now: new Date(),
     todayBs: getNepalBsTodayString(),
   };

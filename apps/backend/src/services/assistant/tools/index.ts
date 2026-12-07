@@ -9,6 +9,15 @@
 
 // Shared tools (available to multiple roles).
 import "./shared/resolve_date_range";
+import "./shared/find_customer_by_name";
+import "./shared/find_supplier_by_name";
 
 // Dealer tools.
 import "./dealer/get_profit_loss";
+import "./dealer/get_sales_summary";
+import "./dealer/get_purchase_summary";
+import "./dealer/get_cash_balance";
+import "./dealer/get_pending_dues";
+import "./dealer/get_customer_statement";
+import "./dealer/get_supplier_statement";
+import "./dealer/get_inventory_snapshot";

@@ -69,6 +69,8 @@ export const postDebugInvoke = async (
       role: req.role as UserRole,
       businessId: req.businessId,
       actorType: req.actorType ?? "USER",
+      staffUserId: req.staffUserId,
+      staffPermissions: req.staffPermissions,
       now: new Date(),
       todayBs: getNepalBsTodayString(),
     };
