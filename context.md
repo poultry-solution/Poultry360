@@ -527,3 +527,73 @@ dashboard totals, route links, labels, and old history.
 - `pnpm --filter backend seed:admin:local` — local Super Admin login (needs `P360_DEMO_SUPER_ADMIN_PASSWORD`; refuses non-localhost databases).
 - `pnpm --filter backend seed:demo:farmer` — realistic demo farmer entered through the API (backend must be running).
 - Old dealer, company, hatchery, inventory, clean-dealer and blog seeds were removed; new ones will be written per module.
+
+---
+
+## AI Assistant (in progress)
+
+Full design: `ai_implemtation_plan.md`. Latest per-phase plan: `~/.claude/plans/lets-plan-for-phase-polymorphic-sedgewick.md`.
+
+### Where things live
+
+```
+apps/backend/src/
+├── config/assistantGate.ts              env var ASSISTANT_ENABLED gate
+├── middelware/
+│   └── assistantAccessMiddleware.ts     401 → 404 (global) → 403 (per-account)
+├── controller/
+│   ├── assistantController.ts           POST /assistant/chat  (Phase 0 stub)
+│   └── assistantDebugController.ts      POST /assistant/_debug/invoke  (dev-only)
+├── router/assistantRoutes.ts            mount; debug route behind NODE_ENV guard
+├── services/
+│   ├── dealerProfitService.ts           pure computeDealerProfitSummary (extracted)
+│   └── assistant/tools/
+│       ├── types.ts                     Tool, ToolContext, ToolResult shapes
+│       ├── registry.ts                  Map<name,Tool>; registerTool / getToolByName
+│       ├── executor.ts                  executeTool(name, args, ctx) — never throws
+│       ├── index.ts                     side-effect imports for every tool
+│       ├── shared/resolve_date_range.ts first tool (english + 12 BS months)
+│       └── dealer/get_profit_loss.ts    wraps dealerProfitService
+```
+
+### Request flow (debug / future chat)
+
+```
+HTTP → authMiddleware → assistantAccessMiddleware (or SUPER_ADMIN for _debug)
+     → controller builds ToolContext { userId, role, now, todayBs, ... }
+     → executeTool(name, args, ctx)
+         → getToolByName → role check → zod schema.safeParse(args)
+         → handler(ctx, args) → calls existing *Service.ts (Prisma inside the service)
+     → always returns ToolResult { ok, data | error }
+     → controller responds 200 with ToolResult
+```
+
+Hard rule: **tool handlers never touch Prisma**. They call existing services.
+
+### Access gates (two independent switches)
+
+1. **Global**: env var `ASSISTANT_ENABLED` (via `config/assistantGate.ts`). Off → 404.
+2. **Per-account**: `AccountFeature` row with key `AI_ASSISTANT` (admin-configurable, default off). Off → 403.
+
+Admin UI auto-renders the per-account toggle for DEALER users via existing `/admin/dashboard/users/[id]` — data-driven, no new frontend code.
+
+### DB tables (Phase 0, still empty)
+
+`AssistantConversation`, `AssistantMessage` — `userId` = owner id (staff inherit), indices on `lastActiveAt` for retention.
+
+### Tool lifecycle
+
+- Define: tool file exports `{ name, description, roles, schema, handler }` and calls `registerTool(...)` at module top level.
+- Load: `services/assistant/tools/index.ts` imports every tool file so side-effects run. Debug controller imports `index.ts` to force load before the first request.
+- Invoke: via `executeTool` (same path for chat later and debug now).
+
+### Verification
+
+- `POST /api/v1/assistant/_debug/invoke` `{tool_name, args, as_user_id?}` — SUPER_ADMIN only, dev only. `as_user_id` lets you impersonate any user to exercise role-scoped tools without logging in as them.
+- Known-good tool names: `resolve_date_range`, `get_profit_loss`.
+
+### What phase we're at
+
+- Phase 0 ✅ (commits `05ff95b`, `9de6017`) — access gates + empty tables + stub chat endpoint.
+- Phase 1 ✅ (uncommitted) — tool infra + two real tools + debug endpoint. Verified end-to-end.
+- Phase 2 next — OpenAI client, orchestrator loop, system prompts, real chat endpoint impl.

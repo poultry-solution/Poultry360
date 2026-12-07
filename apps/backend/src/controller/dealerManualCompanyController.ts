@@ -11,6 +11,10 @@ import {
   postDealerSupplierPaymentMovement,
 } from "../services/dealerCashflowAutoPost";
 import { derivePaymentMethodFromAccountType } from "../common/cashflow/paymentMethod";
+import {
+  computeDealerProfitSummary,
+  DealerNotFoundError,
+} from "../services/dealerProfitService";
 
 type ManualCompanyPaymentDirection = "RECEIVED" | "MADE";
 
@@ -1442,86 +1446,24 @@ export const getManualCompanyStatement = async (
 // ==================== GET PROFIT SUMMARY ====================
 // Profit = product sales − cost of the items sold + settled Broiler margin.
 // Optional startDate/endDate (YYYY-MM-DD) are full Nepal days.
+// Pure computation lives in services/dealerProfitService.ts so the AI assistant
+// tool pipeline can reuse it without an HTTP round-trip.
 export const getDealerProfitSummary = async (
     req: Request,
     res: Response
 ): Promise<any> => {
     try {
-        const userId = req.userId;
-
         const dateRange = parseDealerDateRange(req.query.startDate, req.query.endDate);
         if (!dateRange.ok) {
             return res.status(400).json({ message: dateRange.message });
         }
-        const dateFilter = dateRange.range ? { date: dateRange.range } : {};
 
-        const dealer = await prisma.dealer.findUnique({
-            where: { ownerId: userId },
-            select: { id: true },
-        });
-
-        if (!dealer) {
-            return res.status(404).json({ message: "Dealer not found" });
-        }
-
-        // Broiler proceeds belong to the farmer. Only the settled margin is dealer income.
-        const saleWhere: Prisma.DealerSaleWhereInput = {
-            dealerId: dealer.id,
-            farmerId: null,
-            accountId: null,
-            isChickenSale: false,
-            ...dateFilter,
-        };
-
-        const [saleAggregate, costAggregate, itemsMissingCost, marginAggregate, purchaseAggregate] =
-            await Promise.all([
-                prisma.dealerSale.aggregate({
-                    where: saleWhere,
-                    _sum: { totalAmount: true },
-                }),
-                prisma.dealerSaleItem.aggregate({
-                    where: { sale: saleWhere },
-                    _sum: { costAmount: true },
-                }),
-                prisma.dealerSaleItem.count({
-                    where: { sale: saleWhere, OR: [{ productId: null }, { costAmount: null }] },
-                }),
-                prisma.dealerLedgerEntry.aggregate({
-                    where: { dealerId: dealer.id, type: "BROILER_SALE_MARGIN", ...dateFilter },
-                    _sum: { amount: true },
-                }),
-                // What was bought, after trade discount, without voided bills.
-                prisma.dealerManualPurchase.aggregate({
-                    where: {
-                        manualCompany: { dealerId: dealer.id },
-                        voidedAt: null,
-                        ...dateFilter,
-                    },
-                    _sum: { totalAmount: true },
-                }),
-            ]);
-
-        const round2 = (value: number) => Math.round(value * 100) / 100;
-        const normalSales = round2(Number(saleAggregate._sum.totalAmount || 0));
-        const costOfGoodsSold = round2(Number(costAggregate._sum.costAmount || 0));
-        const broilerMargin = round2(Number(marginAggregate._sum.amount || 0));
-        const totalPurchases = round2(Number(purchaseAggregate._sum.totalAmount || 0));
-        const totalSales = round2(normalSales + broilerMargin);
-        const profit = round2(normalSales - costOfGoodsSold + broilerMargin);
-
-        return res.status(200).json({
-            success: true,
-            data: {
-                totalPurchases,
-                totalSales,
-                normalSales,
-                costOfGoodsSold,
-                broilerMargin,
-                profit,
-                itemsMissingCost,
-            },
-        });
+        const data = await computeDealerProfitSummary(req.userId!, dateRange.range);
+        return res.status(200).json({ success: true, data });
     } catch (error: any) {
+        if (error instanceof DealerNotFoundError) {
+            return res.status(404).json({ message: error.message });
+        }
         console.error("Get dealer profit summary error:", error);
         return res.status(500).json({ message: "Internal server error" });
     }
