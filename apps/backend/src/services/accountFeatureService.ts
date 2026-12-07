@@ -15,6 +15,7 @@ export const ACCOUNT_FEATURE_KEYS = {
   COMPANY_STAFF_OPERATIONS: "COMPANY_STAFF_OPERATIONS",
   DEALER_SUPPLIER_SETTLEMENT_SALES: "DEALER_SUPPLIER_SETTLEMENT_SALES",
   DEALER_BROILER_SALES_AND_SETTLEMENTS: "DEALER_BROILER_SALES_AND_SETTLEMENTS",
+  AI_ASSISTANT: "AI_ASSISTANT",
 } as const;
 
 export type AccountFeatureKey =
@@ -149,6 +150,16 @@ export const ACCOUNT_FEATURE_DEFINITIONS: Record<
       "Record no-inventory Broiler sales and settle the proceeds with the Manual Customer farmer who supplied the birds.",
     applicableRoles: [UserRole.DEALER],
     defaultEnabled: false,
+  },
+  AI_ASSISTANT: {
+    key: ACCOUNT_FEATURE_KEYS.AI_ASSISTANT,
+    name: "AI Assistant",
+    description:
+      "In-app AI assistant for read-only questions about dealer data. Beta — admin-controlled per account.",
+    applicableRoles: [UserRole.DEALER],
+    defaultEnabled: false,
+    adminConfigurable: true,
+    selfConfigurable: false,
   },
 };
 

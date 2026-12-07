@@ -275,6 +275,10 @@ model User {
   // Independently controlled, admin-managed feature access for this account.
   accountFeatures AccountFeature[] @relation("UserAccountFeatures")
 
+  // AI assistant conversations owned by this account. `userId` always
+  // resolves to the owner (staff conversations attribute via actorStaffId).
+  assistantConversations AssistantConversation[] @relation("UserAssistantConversations")
+
   // Admin-recorded customer payments. These do not control account approval.
   accountPayments AccountPayment[] @relation("UserAccountPayments")
 
@@ -306,6 +310,57 @@ model AccountFeature {
 
   @@id([accountId, featureKey])
   @@index([featureKey])
+}
+
+// AI assistant conversation shell. Ships empty in Phase 0 (access scaffolding).
+// First writes come in Phase 2 when the orchestrator lands.
+model AssistantConversation {
+  id            String    @id @default(uuid())
+  // Owner id — staff logins also resolve here via authMiddleware's owner
+  // propagation, so scope and retention queries key off a single column.
+  userId        String
+  user          User      @relation("UserAssistantConversations", fields: [userId], references: [id], onDelete: Cascade)
+  // When a staff user started the conversation; null when the owner did.
+  actorStaffId  String?
+  // Snapshot — audit-stable even if the user's role changes later.
+  roleSnapshot  UserRole
+  businessId    String?
+  title         String?
+  tokensIn      Int       @default(0)
+  tokensOut     Int       @default(0)
+  costCents     Int       @default(0)
+  // Phase 5 retention cron writes these; Phase 0 ships them empty.
+  archivedAt    DateTime?
+  purgedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  lastActiveAt  DateTime  @default(now())
+
+  messages AssistantMessage[]
+
+  @@index([userId, lastActiveAt])
+  @@index([lastActiveAt])
+  @@index([archivedAt])
+}
+
+model AssistantMessage {
+  id             String                @id @default(uuid())
+  conversationId String
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // Monotonic per-conversation sequence. @@unique guarantees ordering.
+  turn           Int
+  // "user" | "assistant" | "tool" — kept as a string to defer Phase 2 shape.
+  role           String
+  // Shape finalized in Phase 2: text | tool_call | tool_result.
+  content        Json
+  model          String?
+  tokensIn       Int?
+  tokensOut      Int?
+  latencyMs      Int?
+  error          String?
+  createdAt      DateTime              @default(now())
+
+  @@unique([conversationId, turn])
+  @@index([conversationId, createdAt])
 }
 
 enum AccountPaymentType {

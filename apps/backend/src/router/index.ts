@@ -68,6 +68,7 @@ import hatcheryProductionRoutes from "./hatcheryProductionRoutes";
 import farmerProductRoutes from "./farmerProductRoutes";
 import farmerProductionRoutes from "./farmerProductionRoutes";
 import accountFeatureRoutes from "./accountFeatureRoutes";
+import assistantRoutes from "./assistantRoutes";
 import { accountBusinessAuditRoutes, adminBusinessAuditRoutes, dealerBusinessAuditRoutes } from "./businessAuditRoutes";
 
 // Test routes (only in test environment). Two independent gates on
@@ -98,6 +99,7 @@ router.use("/auth", authRoutes);
 router.use("/staff-auth", staffAuthRoutes);
 router.use("/users", userRoutes);
 router.use("/account-features", accountFeatureRoutes);
+router.use("/assistant", assistantRoutes);
 router.use("/farms", farmRoutes);
 router.use("/batches", batchRoutes);
 router.use("/dealers", dealerRoutes);
