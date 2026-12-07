@@ -401,6 +401,32 @@ Admin panel: add toggle rows to existing business settings page and user managem
 | Retry/error handling per tool | Executor wraps every handler in uniform try/catch. Handlers just throw. |
 | Access check in multiple places | One `assistantAccessMiddleware` runs before controller. Controller has zero auth logic. |
 
+### 10a. The aggregation rule (never ask the LLM to sum rows)
+
+Every list-returning tool **must** expose a DB-aggregated total that covers EVERY matching row, not just the top-N slice it returns. The LLM is never a source of truth for totals — even perfect arithmetic on 20 of 42 rows is still the wrong answer for "total payments received".
+
+Pattern:
+
+```ts
+const [rows, aggregate] = await Promise.all([
+  prisma.table.findMany({ where, take: LIMIT, orderBy: {...} }),
+  prisma.table.aggregate({ where, _sum: {...}, _count: {_all: true} }),
+  // or groupBy for per-category totals
+]);
+return { rows, totalBalance: aggregate._sum.x, totalCount: aggregate._count._all, omittedCount: ... };
+```
+
+Bugs this rule exists to prevent (Phase 5 polish found two):
+
+- `get_pending_dues` initially returned top-25 rows with no `totalBalance` → LLM summed the visible rows, reporting Rs 685,969 when the true aggregate across all 8 owing customers was Rs 684,524.20. Fixed by adding a `_sum: { balance }` aggregate that always covers EVERY owing party, regardless of the 25-row cap.
+- `get_customer_statement` initially returned `totalAmountInWindow` (gross sum of a positive `amount` field, mixing debits + credits = semantically meaningless) + last 20 movements. A dealer asking "how much did Ram pay this month?" would have the LLM sum PAYMENT_RECEIVED rows from the 20-row slice, missing anything beyond. Fixed with `totalsByType: Record<LedgerEntryType, {amount, count}>` via `groupBy` over every movement in the window.
+
+Operational guidance:
+
+- Tool `description` declares the row cap ("up to 25", "up to 20 most recent") so the LLM knows the list is partial.
+- Every PR that adds a list-returning tool is reviewed against this rule.
+- Tools audited clean today: `get_profit_loss`, `get_sales_summary`, `get_purchase_summary`, `get_cash_balance`, `get_supplier_statement`, `get_inventory_snapshot` — all already compute totals over full tables.
+
 ---
 
 ## 11. Observability

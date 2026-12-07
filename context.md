@@ -645,6 +645,12 @@ Admin UI auto-renders the per-account toggle for DEALER users via existing `/adm
 - Invoke: `executeTool` — same path for chat and debug. Always returns a `ToolResult`.
 - Schema → OpenAI params via **zod v4's `z.toJSONSchema()`** (NOT `zod-to-json-schema`, which doesn't understand zod v4 and silently emits empty schemas that break slot-filling).
 
+### Golden rules (don't repeat our own bugs)
+
+- **DB aggregates are the only source of truth for totals.** Any list-returning tool must give the LLM a precomputed total (`_sum`, `_count`, `groupBy`) covering EVERY matching row, not the top-N slice it returns. The LLM must never sum paginated data — even perfect arithmetic on 20 of 42 rows is still the wrong answer. Pattern: fetch `[topRows, aggregate]` in parallel, expose both. Phase 5 found this hole in `get_pending_dues` (fixed with `totalBalance`) and `get_customer_statement` (fixed with `totalsByType`); re-audit every new tool against this rule.
+- **Tool handlers never import Prisma.** They call existing services. Services hold the scope-first rule (see `services/assistant/README.md`).
+- **Every list has a declared cap in the tool's `description`.** Dues: 25. Statement rows: 20. Inventory: 40. Finds: 10. The LLM reads the cap and can tell the user "showing top N of X" when it matters.
+
 ### Verification shortcuts
 
 - Demo dealer login: `+9779800360021` / `Poultry360Demo!`. Staff: `+9779800360022` (same password, auto-inherits owner's AI_ASSISTANT).
