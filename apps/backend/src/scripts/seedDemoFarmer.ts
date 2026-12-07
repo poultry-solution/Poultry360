@@ -25,6 +25,10 @@ import { DEFAULT_DEMO_PASSWORD, DEMO_ACCOUNTS, isLocalDatabase, upsertDemoUser }
 const account = DEMO_ACCOUNTS.farmer;
 const API_URL = (process.env.P360_API_URL || `http://localhost:${process.env.PORT || 8081}/api/v1`).replace(/\/$/, "");
 
+// Set by main() after login so scheduleBroiler can include it in the batch
+// close payload — closeBatch now bcrypt-checks a password confirmation.
+let demoFarmerPassword = "";
+
 // ── Dates (Nepal days) ────────────────────────────────────────────────────────
 
 const NEPAL_OFFSET_MS = (5 * 60 + 45) * 60 * 1000;
@@ -369,6 +373,7 @@ function scheduleBroiler(plan: ReturnType<typeof planBroiler>, farmName: string)
         endDate: isoAgo(closeAgo),
         finalNotes: "All birds sold",
         confirmRemainingAsDead: true,
+        password: demoFarmerPassword,
       });
     });
   }
@@ -511,6 +516,7 @@ async function main() {
   const password = await ensureDemoFarmerLogin();
   const login = await api("POST", "/auth/login", { emailOrPhone: account.phone, password });
   token = login.accessToken;
+  demoFarmerPassword = password;
 
   // Setup: farms, suppliers, customers, categories, egg types.
   ids.farm1 = (await api("POST", "/farms", { name: "Green Valley Farm 1", capacity: 5000, description: "Broiler sheds" })).data.id;
