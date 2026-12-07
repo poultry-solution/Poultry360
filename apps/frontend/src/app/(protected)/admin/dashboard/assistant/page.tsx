@@ -37,6 +37,7 @@ export default function AdminAssistantPage() {
       limit: 20,
       userId: userIdInput.trim() || undefined,
       hasError: filters.hasError,
+      hasNegativeFeedback: filters.hasNegativeFeedback,
     });
   };
 
@@ -54,10 +55,10 @@ export default function AdminAssistantPage() {
         <StatCard label="Total conversations" value={formatInt(stats.data?.totalConversations)} />
         <StatCard label="Total spend" value={formatCents(stats.data?.totalCostCents)} />
         <StatCard
-          label="Tokens (in / out)"
+          label="Feedback (14d)"
           value={
             stats.data
-              ? `${formatInt(stats.data.totalTokensIn)} / ${formatInt(stats.data.totalTokensOut)}`
+              ? `👍 ${stats.data.feedbackCounts.positive}  👎 ${stats.data.feedbackCounts.negative}`
               : "—"
           }
         />
@@ -70,6 +71,34 @@ export default function AdminAssistantPage() {
           }
         />
       </div>
+
+      {/* Recent 👎 feedback */}
+      {stats.data && stats.data.recentNegative.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Recent 👎 feedback (last 14 days)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            {stats.data.recentNegative.slice(0, 10).map((row) => (
+              <Link
+                key={row.messageId}
+                href={`/admin/dashboard/assistant/${row.conversationId}`}
+                className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted/60 text-sm"
+              >
+                <div>
+                  <div className="font-medium">{row.userName ?? "Unknown"}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {row.userPhone ?? row.userId.slice(0, 8)}
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {new Date(row.feedbackAt).toLocaleString()}
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Charts */}
       <div className="grid gap-4 md:grid-cols-2">
@@ -143,6 +172,16 @@ export default function AdminAssistantPage() {
               />
               Has errors
             </label>
+            <label className="flex items-center gap-1.5 text-sm">
+              <input
+                type="checkbox"
+                checked={!!filters.hasNegativeFeedback}
+                onChange={(e) =>
+                  setFilters((f) => ({ ...f, hasNegativeFeedback: e.target.checked, page: 1 }))
+                }
+              />
+              Has 👎
+            </label>
             <Button size="sm" onClick={applyFilters}>
               Apply
             </Button>
@@ -168,6 +207,7 @@ export default function AdminAssistantPage() {
                   <th className="py-2 pr-2 font-medium">Last active</th>
                   <th className="py-2 pr-2 font-medium">Msgs</th>
                   <th className="py-2 pr-2 font-medium">Errors</th>
+                  <th className="py-2 pr-2 font-medium">👍 / 👎</th>
                   <th className="py-2 pr-2 font-medium">Spend</th>
                   <th className="py-2 pr-2 font-medium" />
                 </tr>
@@ -191,6 +231,13 @@ export default function AdminAssistantPage() {
                         "0"
                       )}
                     </td>
+                    <td className="py-2 pr-2 text-xs">
+                      <span className="text-emerald-700">👍 {row.positiveFeedbackCount}</span>
+                      <span className="mx-1 text-muted-foreground">/</span>
+                      <span className={row.negativeFeedbackCount > 0 ? "text-rose-700 font-medium" : ""}>
+                        👎 {row.negativeFeedbackCount}
+                      </span>
+                    </td>
                     <td className="py-2 pr-2">{formatCents(row.costCents)}</td>
                     <td className="py-2 pr-2 text-right">
                       <Link href={`/admin/dashboard/assistant/${row.id}`}>
@@ -203,7 +250,7 @@ export default function AdminAssistantPage() {
                 ))}
                 {!conversations.isLoading && conversations.data?.data.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-muted-foreground">
+                    <td colSpan={8} className="py-6 text-center text-muted-foreground">
                       No conversations match these filters.
                     </td>
                   </tr>

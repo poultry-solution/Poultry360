@@ -28,6 +28,12 @@ export interface StoredToolCall {
 export interface StoredMessage {
   role: "user" | "assistant" | "tool";
   content: MessageContent;
+  /** Present when the message is hydrated from the DB; absent for in-memory
+   *  construction in the orchestrator loop. Used by the widget to target
+   *  feedback POSTs. */
+  id?: string;
+  feedback?: number | null;
+  feedbackAt?: Date | null;
 }
 
 // ─── Our → OpenAI ────────────────────────────────────────────────────────────

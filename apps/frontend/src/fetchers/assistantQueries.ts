@@ -37,6 +37,10 @@ export type AssistantMessageContent =
 export interface AssistantMessage {
   role: AssistantMessageRole;
   content: AssistantMessageContent;
+  /** Hydrated messages carry their server id so the widget can target feedback. */
+  id?: string;
+  feedback?: 1 | -1 | null;
+  feedbackAt?: string | null;
 }
 
 export interface AssistantCurrentResponse {
@@ -147,6 +151,49 @@ export function useAssistantReset() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: assistantKeys.current(userId) });
+    },
+  });
+}
+
+/**
+ * Post or clear a thumbs-up / thumbs-down on a single assistant message.
+ * Optimistically patches the cached current conversation so the UI updates
+ * instantly; reverts on error.
+ */
+export function useAssistantFeedback() {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? "");
+  return useMutation<
+    { id: string; feedback: 1 | -1 | null },
+    unknown,
+    { messageId: string; value: 1 | -1 | null },
+    { previous: AssistantCurrentResponse | undefined }
+  >({
+    mutationFn: async ({ messageId, value }) => {
+      const { data } = await axiosInstance.post<{
+        success: boolean;
+        data: { id: string; feedback: 1 | -1 | null };
+      }>(`/assistant/messages/${messageId}/feedback`, { value });
+      return data.data;
+    },
+    onMutate: async ({ messageId, value }) => {
+      const queryKey = assistantKeys.current(userId);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<AssistantCurrentResponse>(queryKey);
+      if (previous) {
+        queryClient.setQueryData<AssistantCurrentResponse>(queryKey, {
+          ...previous,
+          messages: previous.messages.map((m) =>
+            m.id === messageId ? { ...m, feedback: value } : m,
+          ),
+        });
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous) {
+        queryClient.setQueryData(assistantKeys.current(userId), ctx.previous);
+      }
     },
   });
 }

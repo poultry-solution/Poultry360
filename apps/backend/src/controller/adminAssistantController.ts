@@ -23,7 +23,7 @@ export const getStats = async (_req: Request, res: Response): Promise<any> => {
     const now = new Date();
     const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-    const [totals, conversations, dailyRows, topToolRows, failedToolRows] =
+    const [totals, conversations, dailyRows, topToolRows, failedToolRows, feedbackRows, recentNegativeRows] =
       await Promise.all([
         prisma.assistantConversation.aggregate({
           _count: { _all: true },
@@ -53,6 +53,30 @@ export const getStats = async (_req: Request, res: Response): Promise<any> => {
           },
           select: { content: true },
           take: 5000,
+        }),
+        prisma.assistantMessage.groupBy({
+          by: ["feedback"],
+          where: {
+            feedback: { not: null },
+            feedbackAt: { gte: fourteenDaysAgo },
+          },
+          _count: { _all: true },
+        }),
+        prisma.assistantMessage.findMany({
+          where: { feedback: -1, feedbackAt: { gte: fourteenDaysAgo } },
+          orderBy: { feedbackAt: "desc" },
+          take: 20,
+          select: {
+            id: true,
+            feedbackAt: true,
+            conversationId: true,
+            conversation: {
+              select: {
+                userId: true,
+                user: { select: { name: true, phone: true } },
+              },
+            },
+          },
         }),
       ]);
 
@@ -113,6 +137,21 @@ export const getStats = async (_req: Request, res: Response): Promise<any> => {
 
     void dailyRows; // placeholder index unused; kept for future per-row breakdowns
 
+    const feedbackCounts = { positive: 0, negative: 0 };
+    for (const row of feedbackRows) {
+      if (row.feedback === 1) feedbackCounts.positive = row._count._all;
+      else if (row.feedback === -1) feedbackCounts.negative = row._count._all;
+    }
+
+    const recentNegative = recentNegativeRows.map((r) => ({
+      messageId: r.id,
+      conversationId: r.conversationId,
+      userId: r.conversation.userId,
+      userName: r.conversation.user?.name ?? null,
+      userPhone: r.conversation.user?.phone ?? null,
+      feedbackAt: r.feedbackAt,
+    }));
+
     return res.status(200).json({
       success: true,
       data: {
@@ -129,6 +168,8 @@ export const getStats = async (_req: Request, res: Response): Promise<any> => {
           phone: topSpender.phone,
           costCents: spendByUser.get(topSpender.id) ?? 0,
         },
+        feedbackCounts,
+        recentNegative,
       },
     });
   } catch (error) {
@@ -147,6 +188,7 @@ export const listConversations = async (req: Request, res: Response): Promise<an
     const dateFrom = typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined;
     const dateTo = typeof req.query.dateTo === "string" ? req.query.dateTo : undefined;
     const hasError = req.query.hasError === "true";
+    const hasNegativeFeedback = req.query.hasNegativeFeedback === "true";
 
     const where: Prisma.AssistantConversationWhereInput = {};
     if (userId) where.userId = userId;
@@ -155,8 +197,16 @@ export const listConversations = async (req: Request, res: Response): Promise<an
       if (dateFrom) where.createdAt.gte = new Date(dateFrom);
       if (dateTo) where.createdAt.lte = new Date(dateTo);
     }
-    if (hasError) {
-      where.messages = { some: { error: { not: null } } };
+    // Both filters compose into a single AND on `messages`.
+    const messageConditions: Prisma.AssistantMessageWhereInput[] = [];
+    if (hasError) messageConditions.push({ error: { not: null } });
+    if (hasNegativeFeedback) messageConditions.push({ feedback: -1 });
+    if (messageConditions.length === 1) {
+      where.messages = { some: messageConditions[0] };
+    } else if (messageConditions.length > 1) {
+      where.AND = messageConditions.map((condition) => ({
+        messages: { some: condition },
+      }));
     }
 
     const [rows, total] = await Promise.all([
@@ -183,16 +233,29 @@ export const listConversations = async (req: Request, res: Response): Promise<an
       prisma.assistantConversation.count({ where }),
     ]);
 
-    // Error counts per shown conversation — one aggregate query.
+    // Error + feedback counts per shown conversation — two aggregate queries.
     const ids = rows.map((r) => r.id);
-    const errorCounts = ids.length
-      ? await prisma.assistantMessage.groupBy({
-          by: ["conversationId"],
-          where: { conversationId: { in: ids }, error: { not: null } },
-          _count: { _all: true },
-        })
-      : [];
+    const [errorCounts, feedbackCounts] = ids.length
+      ? await Promise.all([
+          prisma.assistantMessage.groupBy({
+            by: ["conversationId"],
+            where: { conversationId: { in: ids }, error: { not: null } },
+            _count: { _all: true },
+          }),
+          prisma.assistantMessage.groupBy({
+            by: ["conversationId", "feedback"],
+            where: { conversationId: { in: ids }, feedback: { not: null } },
+            _count: { _all: true },
+          }),
+        ])
+      : [[], []];
     const errorsById = new Map(errorCounts.map((r) => [r.conversationId, r._count._all]));
+    const posById = new Map<string, number>();
+    const negById = new Map<string, number>();
+    for (const row of feedbackCounts) {
+      const bucket = row.feedback === 1 ? posById : row.feedback === -1 ? negById : null;
+      if (bucket) bucket.set(row.conversationId, row._count._all);
+    }
 
     const data = rows.map((r) => ({
       id: r.id,
@@ -206,6 +269,8 @@ export const listConversations = async (req: Request, res: Response): Promise<an
       costCents: r.costCents,
       messageCount: r._count.messages,
       errorCount: errorsById.get(r.id) ?? 0,
+      positiveFeedbackCount: posById.get(r.id) ?? 0,
+      negativeFeedbackCount: negById.get(r.id) ?? 0,
       createdAt: r.createdAt,
       lastActiveAt: r.lastActiveAt,
       archivedAt: r.archivedAt,

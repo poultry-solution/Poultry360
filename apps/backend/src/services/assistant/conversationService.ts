@@ -116,6 +116,9 @@ function toStored(row: AssistantMessage): StoredMessage {
   return {
     role: row.role as StoredMessage["role"],
     content: row.content as unknown as MessageContent,
+    id: row.id,
+    feedback: row.feedback,
+    feedbackAt: row.feedbackAt,
   };
 }
 

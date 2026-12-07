@@ -1,7 +1,11 @@
 "use client";
 
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import type { AssistantMessage } from "@/fetchers/assistantQueries";
+import {
+  useAssistantFeedback,
+  type AssistantMessage,
+} from "@/fetchers/assistantQueries";
 
 /**
  * Single message bubble. Dispatches on `content.type`:
@@ -20,8 +24,13 @@ export function MessageBubble({ message }: { message: AssistantMessage }) {
     ? "bg-primary text-primary-foreground"
     : "bg-muted text-foreground";
 
+  const showFeedback =
+    message.role === "assistant" &&
+    message.content.type === "text" &&
+    typeof message.id === "string";
+
   return (
-    <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+    <div className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}>
       <div
         className={[
           "rounded-2xl px-3 py-2 text-sm leading-relaxed",
@@ -33,6 +42,51 @@ export function MessageBubble({ message }: { message: AssistantMessage }) {
       >
         <Content message={message} />
       </div>
+      {showFeedback && (
+        <FeedbackRow messageId={message.id!} current={message.feedback ?? null} />
+      )}
+    </div>
+  );
+}
+
+function FeedbackRow({
+  messageId,
+  current,
+}: {
+  messageId: string;
+  current: 1 | -1 | null;
+}) {
+  const mutation = useAssistantFeedback();
+  const click = (value: 1 | -1) => {
+    const next = current === value ? null : value;
+    mutation.mutate({ messageId, value: next });
+  };
+  const btn =
+    "flex items-center justify-center size-8 rounded-full hover:bg-muted active:scale-95 transition";
+  return (
+    <div className="mt-1 ml-1 flex gap-1 text-muted-foreground">
+      <button
+        type="button"
+        aria-label="Thumbs up"
+        aria-pressed={current === 1}
+        onClick={() => click(1)}
+        className={btn}
+      >
+        <ThumbsUp
+          className={`size-4 ${current === 1 ? "fill-current text-emerald-600" : ""}`}
+        />
+      </button>
+      <button
+        type="button"
+        aria-label="Thumbs down"
+        aria-pressed={current === -1}
+        onClick={() => click(-1)}
+        className={btn}
+      >
+        <ThumbsDown
+          className={`size-4 ${current === -1 ? "fill-current text-rose-600" : ""}`}
+        />
+      </button>
     </div>
   );
 }

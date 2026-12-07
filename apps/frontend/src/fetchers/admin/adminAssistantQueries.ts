@@ -19,6 +19,15 @@ export interface AssistantStats {
     phone: string | null;
     costCents: number;
   };
+  feedbackCounts: { positive: number; negative: number };
+  recentNegative: Array<{
+    messageId: string;
+    conversationId: string;
+    userId: string;
+    userName: string | null;
+    userPhone: string | null;
+    feedbackAt: string;
+  }>;
 }
 
 export interface AssistantConversationListItem {
@@ -33,6 +42,8 @@ export interface AssistantConversationListItem {
   costCents: number;
   messageCount: number;
   errorCount: number;
+  positiveFeedbackCount: number;
+  negativeFeedbackCount: number;
   createdAt: string;
   lastActiveAt: string;
   archivedAt: string | null;
@@ -69,6 +80,8 @@ export interface AssistantConversationDetail {
     tokensOut: number | null;
     latencyMs: number | null;
     error: string | null;
+    feedback: 1 | -1 | null;
+    feedbackAt: string | null;
     createdAt: string;
   }>;
   totalMessageCount: number;
@@ -89,6 +102,7 @@ export interface ConversationFilters {
   dateFrom?: string;
   dateTo?: string;
   hasError?: boolean;
+  hasNegativeFeedback?: boolean;
 }
 
 export function useAdminAssistantStats() {
@@ -115,6 +129,7 @@ export function useAdminAssistantConversations(filters: ConversationFilters) {
       if (filters.dateFrom) params.dateFrom = filters.dateFrom;
       if (filters.dateTo) params.dateTo = filters.dateTo;
       if (filters.hasError) params.hasError = true;
+      if (filters.hasNegativeFeedback) params.hasNegativeFeedback = true;
       const { data } = await axiosInstance.get<{
         success: boolean;
         data: AssistantConversationListItem[];

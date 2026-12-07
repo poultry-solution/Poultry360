@@ -21,3 +21,6 @@ import "./dealer/get_pending_dues";
 import "./dealer/get_customer_statement";
 import "./dealer/get_supplier_statement";
 import "./dealer/get_inventory_snapshot";
+import "./dealer/get_sales_trend";
+import "./dealer/get_purchase_trend";
+import "./dealer/get_profit_trend";

@@ -5,6 +5,7 @@ import {
   getAccess,
   getCurrent,
   postChat,
+  postMessageFeedback,
 } from "../controller/assistantController";
 import { postDebugInvoke } from "../controller/assistantDebugController";
 import { authMiddleware } from "../middelware/middelware";
@@ -22,6 +23,7 @@ router.get("/access", getAccess);
 router.post("/chat", assistantAccessMiddleware, assistantChatLimiter, postChat);
 router.get("/current", assistantAccessMiddleware, getCurrent);
 router.delete("/current", assistantAccessMiddleware, deleteCurrent);
+router.post("/messages/:id/feedback", assistantAccessMiddleware, postMessageFeedback);
 
 // Dev-only tool-invocation endpoint. Not attached in production builds;
 // additionally guarded by SUPER_ADMIN auth even in dev. See

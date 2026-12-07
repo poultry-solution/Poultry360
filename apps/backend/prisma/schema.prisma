@@ -361,10 +361,15 @@ model AssistantMessage {
   tokensOut      Int?
   latencyMs      Int?
   error          String?
+  // Phase 6 beta feedback: +1 👍, -1 👎, null when cleared. Only populated
+  // on assistant text turns; tool turns stay feedbackless by convention.
+  feedback       Int?
+  feedbackAt     DateTime?
   createdAt      DateTime              @default(now())
 
   @@unique([conversationId, turn])
   @@index([conversationId, createdAt])
+  @@index([feedback])
 }
 
 enum AccountPaymentType {

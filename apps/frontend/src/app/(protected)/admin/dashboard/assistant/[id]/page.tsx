@@ -132,6 +132,12 @@ function TurnRow({
         {message.error && (
           <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-destructive">{message.error}</span>
         )}
+        {message.feedback === 1 && (
+          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-700">👍</span>
+        )}
+        {message.feedback === -1 && (
+          <span className="rounded bg-rose-100 px-1.5 py-0.5 text-rose-700">👎</span>
+        )}
       </div>
       <div className="mt-1 text-sm">
         {content?.type === "text" && (

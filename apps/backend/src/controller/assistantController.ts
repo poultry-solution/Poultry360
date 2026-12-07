@@ -103,6 +103,84 @@ export const deleteCurrent = async (req: Request, res: Response): Promise<any> =
 };
 
 /**
+ * POST /api/v1/assistant/messages/:id/feedback
+ *
+ * Record or clear a 👍 / 👎 on a single assistant text message.
+ *
+ * Scope: the message must belong to a conversation owned by req.userId (the
+ * owner id for both owners and staff). Unknown ids and other-user ids both
+ * return 404 — never 403 — so an adversary can't enumerate message ids.
+ * Only `role === "assistant"` messages with a `text` content type are
+ * feedbackable; tool bookkeeping turns are rejected with 400.
+ */
+const FEEDBACK_BODY = z
+  .object({ value: z.union([z.literal(1), z.literal(-1), z.null()]) })
+  .strict();
+
+export const postMessageFeedback = async (
+  req: Request,
+  res: Response,
+): Promise<any> => {
+  const parsed = FEEDBACK_BODY.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || "Invalid feedback payload",
+    });
+  }
+
+  try {
+    const { id } = req.params;
+    const message = await prisma.assistantMessage.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        role: true,
+        content: true,
+        conversation: { select: { userId: true } },
+      },
+    });
+
+    if (!message || message.conversation.userId !== req.userId) {
+      return res.status(404).json({
+        success: false,
+        code: "MESSAGE_NOT_FOUND",
+        message: "Message not found",
+      });
+    }
+
+    const contentType =
+      typeof message.content === "object" && message.content !== null
+        ? (message.content as { type?: string }).type
+        : undefined;
+    if (message.role !== "assistant" || contentType !== "text") {
+      return res.status(400).json({
+        success: false,
+        code: "MESSAGE_NOT_FEEDBACKABLE",
+        message: "Only assistant text messages accept feedback",
+      });
+    }
+
+    const next = parsed.data.value;
+    await prisma.assistantMessage.update({
+      where: { id: message.id },
+      data: {
+        feedback: next,
+        feedbackAt: next === null ? null : new Date(),
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: { id: message.id, feedback: next },
+    });
+  } catch (error) {
+    console.error("assistant feedback:", error);
+    return res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+/**
  * POST /api/v1/assistant/chat
  *
  * Phase 4: no `conversationId` in the body — there's only ever one active
