@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { UserRole } from "@prisma/client";
-import { postChatStub } from "../controller/assistantController";
+import { postChat } from "../controller/assistantController";
 import { postDebugInvoke } from "../controller/assistantDebugController";
 import { authMiddleware } from "../middelware/middelware";
 import { assistantAccessMiddleware } from "../middelware/assistantAccessMiddleware";
@@ -8,7 +8,7 @@ import { assistantAccessMiddleware } from "../middelware/assistantAccessMiddlewa
 const router = Router();
 
 router.use((req, res, next) => authMiddleware(req, res, next));
-router.post("/chat", assistantAccessMiddleware, postChatStub);
+router.post("/chat", assistantAccessMiddleware, postChat);
 
 // Dev-only tool-invocation endpoint. Not attached in production builds;
 // additionally guarded by SUPER_ADMIN auth even in dev. See

@@ -329,6 +329,10 @@ model AssistantConversation {
   tokensIn      Int       @default(0)
   tokensOut     Int       @default(0)
   costCents     Int       @default(0)
+  // Rolling summary of all messages with turn <= summaryUpToTurn. Regenerated
+  // when the last-20 window slides past the previously summarised point.
+  summaryText     String?
+  summaryUpToTurn Int?
   // Phase 5 retention cron writes these; Phase 0 ships them empty.
   archivedAt    DateTime?
   purgedAt      DateTime?

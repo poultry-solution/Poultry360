@@ -11,6 +11,8 @@ export interface ToolContext {
   role: UserRole;
   businessId?: string;
   actorType: "USER" | "STAFF";
+  /** Staff identity when actorType === "STAFF"; used for conversation attribution. */
+  staffUserId?: string;
   now: Date;
   /** Today's BS calendar day as "YYYY-MM-DD" in Nepal wall-clock time. */
   todayBs: string;
