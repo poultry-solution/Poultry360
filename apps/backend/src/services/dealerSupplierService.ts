@@ -81,6 +81,8 @@ export interface SupplierDuesRow {
 export interface SupplierDuesResult {
   parties: SupplierDuesRow[];
   totalCount: number;
+  /** Sum of `balance` across EVERY owing supplier, not just the returned top-25. */
+  totalBalance: number;
   omittedCount: number;
 }
 
@@ -97,7 +99,7 @@ export async function listSupplierPendingDues(userId: string): Promise<SupplierD
     balance: { gt: 0 },
   };
 
-  const [rows, totalCount] = await Promise.all([
+  const [rows, totalCount, aggregate] = await Promise.all([
     prisma.dealerManualCompany.findMany({
       where,
       select: { id: true, name: true, phone: true, balance: true },
@@ -105,6 +107,7 @@ export async function listSupplierPendingDues(userId: string): Promise<SupplierD
       take: DUES_LIMIT,
     }),
     prisma.dealerManualCompany.count({ where }),
+    prisma.dealerManualCompany.aggregate({ where, _sum: { balance: true } }),
   ]);
 
   const parties: SupplierDuesRow[] = rows.map((r) => ({
@@ -117,6 +120,7 @@ export async function listSupplierPendingDues(userId: string): Promise<SupplierD
   return {
     parties,
     totalCount,
+    totalBalance: round2(Number(aggregate._sum.balance || 0)),
     omittedCount: Math.max(0, totalCount - parties.length),
   };
 }

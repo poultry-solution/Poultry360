@@ -88,6 +88,8 @@ export interface PendingDuesRow {
 export interface PendingDuesResult {
   parties: PendingDuesRow[];
   totalCount: number;
+  /** Sum of `balance` across EVERY owing party, not just the returned top-25. */
+  totalBalance: number;
   omittedCount: number;
 }
 
@@ -99,7 +101,7 @@ export async function listCustomerPendingDues(userId: string): Promise<PendingDu
     balance: { gt: 0 },
   };
 
-  const [rows, totalCount] = await Promise.all([
+  const [rows, totalCount, aggregate] = await Promise.all([
     prisma.customer.findMany({
       where,
       select: { id: true, name: true, phone: true, balance: true },
@@ -107,6 +109,7 @@ export async function listCustomerPendingDues(userId: string): Promise<PendingDu
       take: DUES_LIMIT,
     }),
     prisma.customer.count({ where }),
+    prisma.customer.aggregate({ where, _sum: { balance: true } }),
   ]);
 
   const parties: PendingDuesRow[] = rows.map((r) => ({
@@ -119,6 +122,7 @@ export async function listCustomerPendingDues(userId: string): Promise<PendingDu
   return {
     parties,
     totalCount,
+    totalBalance: round2(Number(aggregate._sum.balance || 0)),
     omittedCount: Math.max(0, totalCount - parties.length),
   };
 }
@@ -138,7 +142,13 @@ export interface StatementMovement {
 export interface CustomerStatement {
   party: { id: string; name: string; phone: string | null; category: string | null };
   currentBalance: number;
-  totalAmountInWindow: number;
+  /**
+   * Per-type aggregates over EVERY movement in the window, not just the
+   * returned latest-20 slice. Keys are `LedgerEntryType` enum values; values
+   * are { amount, count }. The LLM reads these directly instead of summing
+   * `latestMovements` (which would miss anything past the 20-row cap).
+   */
+  totalsByType: Record<string, { amount: number; count: number }>;
   movementCount: number;
   latestMovements: StatementMovement[];
   omittedCount: number;
@@ -169,8 +179,10 @@ export async function getCustomerStatement(
     ...dateFilter,
   };
 
-  const [aggregate, latest] = await Promise.all([
-    prisma.dealerLedgerEntry.aggregate({
+  const [count, byType, latest] = await Promise.all([
+    prisma.dealerLedgerEntry.count({ where }),
+    prisma.dealerLedgerEntry.groupBy({
+      by: ["type"],
       where,
       _sum: { amount: true },
       _count: { _all: true },
@@ -189,6 +201,14 @@ export async function getCustomerStatement(
     }),
   ]);
 
+  const totalsByType: CustomerStatement["totalsByType"] = {};
+  for (const row of byType) {
+    totalsByType[row.type] = {
+      amount: round2(Number(row._sum.amount || 0)),
+      count: row._count._all,
+    };
+  }
+
   const movements: StatementMovement[] = latest.map((e) => ({
     date: e.date.toISOString(),
     type: e.type,
@@ -205,9 +225,9 @@ export async function getCustomerStatement(
       category: customer.category,
     },
     currentBalance: round2(Number(customer.balance)),
-    totalAmountInWindow: round2(Number(aggregate._sum.amount || 0)),
-    movementCount: aggregate._count._all,
+    totalsByType,
+    movementCount: count,
     latestMovements: movements,
-    omittedCount: Math.max(0, aggregate._count._all - movements.length),
+    omittedCount: Math.max(0, count - movements.length),
   };
 }
