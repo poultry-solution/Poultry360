@@ -147,6 +147,7 @@ export async function runOrchestrator(params: {
       const costCents = computeCostCents(totalTokensIn, totalTokensOut);
       await recordConversationUsage({
         conversationId: conversation.id,
+        userId: conversation.userId,
         addTokensIn: totalTokensIn,
         addTokensOut: totalTokensOut,
         addCostCents: costCents,
@@ -224,6 +225,7 @@ export async function runOrchestrator(params: {
   const costCents = computeCostCents(totalTokensIn, totalTokensOut);
   await recordConversationUsage({
     conversationId: conversation.id,
+    userId: conversation.userId,
     addTokensIn: totalTokensIn,
     addTokensOut: totalTokensOut,
     addCostCents: costCents,
@@ -320,5 +322,8 @@ function toAdDayKey(date: Date): string {
 function computeCostCents(tokensIn: number, tokensOut: number): number {
   const millicents =
     tokensIn * INPUT_MILLICENTS_PER_TOKEN + tokensOut * OUTPUT_MILLICENTS_PER_TOKEN;
-  return Math.round(millicents / 10); // millicents → cents, rounded
+  // 1 cent = 1000 millicents (SI prefix). Phase 6a hotfix: previously
+  // divided by 10 which stored every value 100x too high; a $0.20 real
+  // spend hit the $20 cap.
+  return Math.round(millicents / 1000);
 }

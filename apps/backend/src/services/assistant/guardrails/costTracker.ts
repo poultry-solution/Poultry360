@@ -1,11 +1,13 @@
 import prisma from "../../../utils/prisma";
+import { currentUtcYearMonth } from "../conversationService";
 
 /**
  * Per-business monthly cost cap for the AI assistant.
  *
- * Budget is tracked on `AssistantConversation.costCents`, summed per owner
- * (userId) for the current calendar month (UTC). Staff share the owner's
- * quota — this matches the Phase 4 "one business, one chat" mental model.
+ * Phase 6a: source of truth moved from `AssistantConversation.costCents`
+ * (which vanishes when a dealer taps "+ New chat" and we DELETE /current)
+ * to the dedicated `AssistantMonthlyUsage` ledger — one row per owner per
+ * UTC calendar month. Staff share the owner's quota (matches Phase 4).
  *
  * Cap value comes from `ASSISTANT_MONTHLY_CENTS_CAP` env (default 2000¢ =
  * $20). A single env knob for v1; per-business overrides can land later.
@@ -21,17 +23,13 @@ function getCapCents(): number {
   return Math.floor(parsed);
 }
 
-function startOfMonthUtc(now: Date = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
-
-/** Sum of costCents for the owner's conversations this calendar month. */
+/** This month's spend for the owner, from the durable ledger. */
 export async function getMonthlyCostCents(userId: string): Promise<number> {
-  const result = await prisma.assistantConversation.aggregate({
-    where: { userId, createdAt: { gte: startOfMonthUtc() } },
-    _sum: { costCents: true },
+  const row = await prisma.assistantMonthlyUsage.findUnique({
+    where: { userId_yearMonth: { userId, yearMonth: currentUtcYearMonth() } },
+    select: { costCents: true },
   });
-  return result._sum.costCents ?? 0;
+  return row?.costCents ?? 0;
 }
 
 export interface CapStatus {

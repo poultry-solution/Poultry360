@@ -6,14 +6,33 @@ import type { MessageContent, StoredMessage } from "./messageContent";
 /**
  * Conversation persistence + history-window + summarisation.
  *
- * Phase 2 keeps at most the last HISTORY_LIMIT messages in the LLM prompt.
+ * Phase 2 keeps at most the last USER_HISTORY_LIMIT user turns in the
+ * LLM prompt (Phase 6a: switched from raw-row to user-turn counting so
+ * "20 messages" matches the dealer's mental model of 20 questions).
  * When a conversation grows past that, we fold everything older into a
  * stored summary on the conversation row and only include the last-N
  * verbatim. Summary is regenerated lazily when the window has slid past
  * the point it was last computed for.
  */
 
-const HISTORY_LIMIT = 20;
+/**
+ * Phase 6a: counts USER turns, not raw message rows. A single dealer
+ * question commonly produces 4 rows (user → tool_calls → tool → assistant
+ * text), so a row-based limit of 20 was ~5 real exchanges. 20 user turns
+ * ≈ 20 real exchanges, which is what the dealer intuits. The LLM prompt
+ * still includes every tool row between kept user turns, so chains stay
+ * intact.
+ */
+const USER_HISTORY_LIMIT = 20;
+
+/** "YYYY-MM" from UTC — matches the Phase 5 cost cap's startOfMonth logic. */
+function currentUtcYearMonth(now: Date = new Date()): string {
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+export { currentUtcYearMonth };
 
 interface ActorKey {
   userId: string;
@@ -162,27 +181,59 @@ export async function appendMessage(params: {
 }
 
 /** Push the running tally and lastActiveAt after a turn completes. */
+/**
+ * Record a turn's usage on both the per-conversation row (kept for the
+ * admin dashboard's per-chat spend view) and the per-owner monthly ledger
+ * (durable source of truth for the Phase 5 cost cap — survives a
+ * `DELETE /current`). Runs in a single transaction so both stay in sync.
+ */
 export async function recordConversationUsage(params: {
   conversationId: string;
+  userId: string;
   addTokensIn: number;
   addTokensOut: number;
   addCostCents: number;
 }): Promise<void> {
-  await prisma.assistantConversation.update({
-    where: { id: params.conversationId },
-    data: {
-      tokensIn: { increment: params.addTokensIn },
-      tokensOut: { increment: params.addTokensOut },
-      costCents: { increment: params.addCostCents },
-      lastActiveAt: new Date(),
-    },
-  });
+  const yearMonth = currentUtcYearMonth();
+
+  await prisma.$transaction([
+    prisma.assistantConversation.update({
+      where: { id: params.conversationId },
+      data: {
+        tokensIn: { increment: params.addTokensIn },
+        tokensOut: { increment: params.addTokensOut },
+        costCents: { increment: params.addCostCents },
+        lastActiveAt: new Date(),
+      },
+    }),
+    prisma.assistantMonthlyUsage.upsert({
+      where: { userId_yearMonth: { userId: params.userId, yearMonth } },
+      update: {
+        costCents: { increment: params.addCostCents },
+        tokensIn: { increment: params.addTokensIn },
+        tokensOut: { increment: params.addTokensOut },
+      },
+      create: {
+        userId: params.userId,
+        yearMonth,
+        costCents: params.addCostCents,
+        tokensIn: params.addTokensIn,
+        tokensOut: params.addTokensOut,
+      },
+    }),
+  ]);
 }
 
 /**
- * Load the context window for an LLM call: up to the last HISTORY_LIMIT
- * messages verbatim, plus (if there are older messages) a stored summary
- * that covers them.
+ * Load the context window for an LLM call: the last USER_HISTORY_LIMIT
+ * user turns verbatim (plus every tool chain in between), optionally
+ * prefixed by a summary of what came before.
+ *
+ * Window starts at the turn of the Nth-from-last user message. Starting
+ * on a user message is always a clean OpenAI boundary — no dangling tool
+ * replies, no orphan tool_calls. The leading-trim loop is kept as a
+ * defensive no-op in case a conversation lacks user messages entirely
+ * (should never happen; cheap safety net).
  */
 export async function loadContextMessages(
   conversationId: string
@@ -193,23 +244,25 @@ export async function loadContextMessages(
   });
   if (!conv) return { messages: [] };
 
-  const totalTurn = await prisma.assistantMessage
-    .findFirst({
-      where: { conversationId },
-      orderBy: { turn: "desc" },
-      select: { turn: true },
-    })
-    .then((m) => m?.turn ?? 0);
+  // Load everything ordered asc. We need to count user turns and find the
+  // boundary; fetching all is cheap because retention keeps conversations
+  // bounded (Phase 5 cron drops at 30 days) and a very active chat is a
+  // few hundred rows at most.
+  const all = await prisma.assistantMessage.findMany({
+    where: { conversationId },
+    orderBy: { turn: "asc" },
+  });
 
-  if (totalTurn <= HISTORY_LIMIT) {
-    const all = await prisma.assistantMessage.findMany({
-      where: { conversationId },
-      orderBy: { turn: "asc" },
-    });
+  const userTurns = all.filter((m) => m.role === "user");
+
+  if (userTurns.length <= USER_HISTORY_LIMIT) {
     return { messages: all.map(toStored) };
   }
 
-  const windowStart = totalTurn - HISTORY_LIMIT + 1;
+  // Keep the last USER_HISTORY_LIMIT user turns + every tool chain in
+  // between. windowStart is the turn of the first kept user message.
+  const firstKeptUser = userTurns[userTurns.length - USER_HISTORY_LIMIT];
+  const windowStart = firstKeptUser.turn;
   const neededSummaryUpTo = windowStart - 1;
 
   let summary = conv.summaryText ?? undefined;
@@ -217,10 +270,24 @@ export async function loadContextMessages(
     summary = await regenerateSummary(conversationId, neededSummaryUpTo);
   }
 
-  const windowRows = await prisma.assistantMessage.findMany({
-    where: { conversationId, turn: { gte: windowStart } },
-    orderBy: { turn: "asc" },
-  });
+  const windowRows = all.filter((m) => m.turn >= windowStart);
+
+  // Defence-in-depth: windowStart IS a user message so the window is
+  // already clean. The trim stays as a no-op safety for the implausible
+  // case that a conversation starts with assistant-only rows.
+  while (windowRows.length > 0) {
+    const first = windowRows[0];
+    const content = first.content as unknown as MessageContent;
+    const isCleanStart =
+      first.role === "user" ||
+      (first.role === "assistant" && content?.type === "text");
+    if (isCleanStart) break;
+    windowRows.shift();
+  }
+  if (windowRows.length === 0) {
+    console.warn("[assistant] loadContextMessages window empty after trim — falling back to all", { conversationId });
+    return { summary, messages: all.map(toStored) };
+  }
 
   return { summary, messages: windowRows.map(toStored) };
 }
@@ -276,4 +343,4 @@ async function regenerateSummary(
   return summary;
 }
 
-export { HISTORY_LIMIT };
+export { USER_HISTORY_LIMIT };

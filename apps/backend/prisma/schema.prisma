@@ -372,6 +372,25 @@ model AssistantMessage {
   @@index([feedback])
 }
 
+// Durable per-owner per-month usage ledger. Phase 6a hotfix: the Phase 5
+// cost cap aggregated `AssistantConversation.costCents`, which vanished
+// whenever the dealer tapped "+ New chat" (DELETE /current hard-deletes
+// the row). This ledger survives conversation deletes and is the only
+// source of truth for monthly cap enforcement.
+model AssistantMonthlyUsage {
+  id        String   @id @default(uuid())
+  userId    String   // owner id — staff shares owner's bucket
+  yearMonth String   // "YYYY-MM" in UTC calendar
+  costCents Int      @default(0)
+  tokensIn  Int      @default(0)
+  tokensOut Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, yearMonth])
+  @@index([userId, yearMonth])
+}
+
 enum AccountPaymentType {
   INITIAL
   MAINTENANCE

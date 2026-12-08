@@ -404,8 +404,12 @@ function ChickenSalesByFarmerContent() {
                   language="en"
                 />
               </div>
-              {/* Payment method dropdown removed — derived from the AccountPicker. */}
-              {cashflowAccounts.some((a) => a.type === "BANK" && a.archivedAt === null) && (
+              {/* Only shown when cash actually leaves a dealer account — i.e.
+                  the farmer-payout leg of the settlement. Margin stays with
+                  the dealer in the account it already landed in at sale time,
+                  and credit-recovery is pure book-keeping. */}
+              {settlementAmounts.farmerPayout > 0 &&
+                cashflowAccounts.some((a) => a.type === "BANK" && a.archivedAt === null) && (
                 <div className="space-y-2">
                   <Label>Paid from</Label>
                   <AccountPicker
