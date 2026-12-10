@@ -88,6 +88,7 @@ function ChickenSalesByFarmerContent() {
   const createSettlement = useCreateBroilerSettlement();
   const reverseSettlement = useReverseBroilerSettlement();
   const [reverseTarget, setReverseTarget] = useState<BroilerSettlement | null>(null);
+  const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   // Per-farmer "Show sales" expand state. Keyed by sourceFarmerId so each
   // card's toggle is independent and survives re-renders.
   const [expandedSales, setExpandedSales] = useState<Record<string, boolean>>({});
@@ -153,12 +154,17 @@ function ChickenSalesByFarmerContent() {
     }
   };
 
-  const submitSettlement = async () => {
+  const openSaveConfirm = () => {
     if (!settlementTarget || !settlementAmounts) return;
     if (settlementAmounts.margin < 0 || settlementAmounts.margin > settlementAmounts.proceeds) {
       toast.error("Margin must be between zero and the unsettled Broiler proceeds");
       return;
     }
+    setShowSaveConfirm(true);
+  };
+
+  const submitSettlement = async () => {
+    if (!settlementTarget || !settlementAmounts) return;
     try {
       await createSettlement.mutateAsync({
         sourceFarmerId: settlementTarget.sourceFarmerId,
@@ -169,6 +175,7 @@ function ChickenSalesByFarmerContent() {
         reference: reference.trim() || undefined,
       });
       toast.success("Broiler sales settled successfully");
+      setShowSaveConfirm(false);
       setSettlementTarget(null);
     } catch (error: any) {
       if (error.response?.data?.code === "ACCOUNT_FEATURE_DISABLED") {
@@ -301,7 +308,7 @@ function ChickenSalesByFarmerContent() {
       </Card>
 
       <Dialog open={!!settlementTarget} onOpenChange={(open) => !open && setSettlementTarget(null)}>
-        <DialogContent className="flex max-h-[90vh] max-w-xl flex-col bg-white">
+        <DialogContent className="flex max-h-[90vh] sm:max-w-xl flex-col bg-white">
           <DialogHeader>
             <DialogTitle>Settle broiler payment</DialogTitle>
             <DialogDescription>
@@ -428,7 +435,7 @@ function ChickenSalesByFarmerContent() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setSettlementTarget(null)}>Cancel</Button>
-            <Button onClick={submitSettlement} disabled={createSettlement.isPending || !settlementAmounts || settlementAmounts.margin < 0 || settlementAmounts.margin > settlementAmounts.proceeds}>
+            <Button onClick={openSaveConfirm} disabled={createSettlement.isPending || !settlementAmounts || settlementAmounts.margin < 0 || settlementAmounts.margin > settlementAmounts.proceeds}>
               {createSettlement.isPending ? "Saving…" : "Save settlement"}
             </Button>
           </DialogFooter>
@@ -521,6 +528,33 @@ function ChickenSalesByFarmerContent() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={showSaveConfirm} onOpenChange={(open) => !createSettlement.isPending && setShowSaveConfirm(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save this settlement?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {settlementAmounts && settlementTarget ? (
+                <>
+                  You will settle {settlementTarget.saleCount} Broiler sale{settlementTarget.saleCount === 1 ? "" : "s"} for {settlementTarget.sourceFarmer.name}: keep <strong>रू {settlementAmounts.margin.toFixed(2)}</strong> as margin, clear <strong>रू {settlementAmounts.creditRecovered.toFixed(2)}</strong> of farmer credit, and pay <strong>रू {settlementAmounts.farmerPayout.toFixed(2)}</strong> to the farmer today.
+                </>
+              ) : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={createSettlement.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void submitSettlement();
+              }}
+              disabled={createSettlement.isPending}
+            >
+              {createSettlement.isPending ? "Saving…" : "Save settlement"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!reverseTarget} onOpenChange={(open) => !open && setReverseTarget(null)}>
         <AlertDialogContent>

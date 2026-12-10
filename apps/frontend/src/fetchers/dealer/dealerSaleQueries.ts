@@ -104,6 +104,9 @@ export interface BulkBroilerRowInput {
   discount?: { type: "PERCENT" | "FLAT"; value: number } | null;
   paidAmount: number;
   paymentMethod: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+  /** Optional per-row override of the batch `accountId`. Unset = use batch
+   * default (which in turn defaults to the dealer's Cash account). */
+  accountId?: string | null;
   notes?: string;
   invoiceNumber?: string;
   date: string; // YYYY-MM-DD or ISO
@@ -391,6 +394,7 @@ export const useCreateBroilerSettlement = () => {
       queryClient.invalidateQueries({ queryKey: dealerSaleKeys.all });
       queryClient.invalidateQueries({ queryKey: ["dealer-ledger"] });
       queryClient.invalidateQueries({ queryKey: ["dealer-customer"] });
+      queryClient.invalidateQueries({ queryKey: ["dealer-customers"] });
       // Settlement auto-posts a farmerPayout OUT leg into the dealer cashbook.
       queryClient.invalidateQueries({ queryKey: dealerCashflowKeys.all });
     },
@@ -411,6 +415,7 @@ export const useReverseBroilerSettlement = () => {
       queryClient.invalidateQueries({ queryKey: dealerSaleKeys.all });
       queryClient.invalidateQueries({ queryKey: ["dealer-ledger"] });
       queryClient.invalidateQueries({ queryKey: ["dealer-customer"] });
+      queryClient.invalidateQueries({ queryKey: ["dealer-customers"] });
       // Reversal deletes the cashbook mirror — keep the UI in sync.
       queryClient.invalidateQueries({ queryKey: dealerCashflowKeys.all });
     },

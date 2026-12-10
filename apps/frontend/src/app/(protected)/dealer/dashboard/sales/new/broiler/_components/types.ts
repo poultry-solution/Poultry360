@@ -22,6 +22,11 @@ export interface BulkBroilerRow {
    * releases it so auto-sync resumes. */
   paidAmountTouched: boolean;
   paymentMethod: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+  /** Per-row payment account. `null` means "use the default Cash account"
+   * (backend falls back to the owner's Cash via `ensureCashAccountId`). Set
+   * from the row's ⋮ menu — lets a dealer route each buyer's paid portion to
+   * a different account (one row cash, next row bank, etc.). */
+  accountId: string | null;
   notes: string;
   invoiceNumber: string;
   dateOverride: string | null;
@@ -60,6 +65,7 @@ export function makeEmptyRow(): BulkBroilerRow {
     paidAmount: 0,
     paidAmountTouched: false,
     paymentMethod: "CASH",
+    accountId: null,
     notes: "",
     invoiceNumber: "",
     dateOverride: null,

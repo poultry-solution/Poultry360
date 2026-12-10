@@ -405,6 +405,14 @@ export const createBulkBroilerSales = async (
       const paymentMethod = typeof r.paymentMethod === "string" ? r.paymentMethod : "CASH";
       if (!PAYMENT_METHODS.includes(paymentMethod as any)) addError(i, "Invalid payment method");
 
+      // Per-row payment account (optional). Overrides the batch's
+      // cashbookAccountId when present. Must belong to this owner and not be
+      // archived — validated in bulk after the loop so we only hit the DB once.
+      const rowAccountId =
+        typeof r.accountId === "string" && r.accountId.trim()
+          ? r.accountId.trim()
+          : null;
+
       // Custom invoice (optional).
       let invoiceNumber: string | null = null;
       if (typeof r.invoiceNumber === "string" && r.invoiceNumber.trim()) {
@@ -439,9 +447,48 @@ export const createBulkBroilerSales = async (
         discount,
         paidAmount,
         paymentMethod,
+        accountId: rowAccountId,
         notes,
         invoiceNumber,
         date,
+      });
+    }
+
+    // Validate per-row + batch-level cashbook account ids in a single query.
+    // Any id that doesn't belong to this owner or is archived gets flagged as
+    // a per-row 400 (row-level) or batch-level 400 (cashbookAccountId case).
+    const batchAccountRaw =
+      typeof req.body?.accountId === "string" && req.body.accountId.trim()
+        ? req.body.accountId.trim()
+        : null;
+    const referencedAccountIds = new Set<string>();
+    if (batchAccountRaw) referencedAccountIds.add(batchAccountRaw);
+    for (const nr of normalisedRows) {
+      if (nr.accountId) referencedAccountIds.add(nr.accountId);
+    }
+    let validAccountIdSet = new Set<string>();
+    if (referencedAccountIds.size > 0) {
+      const accRows = await prisma.cashAccount.findMany({
+        where: {
+          id: { in: Array.from(referencedAccountIds) },
+          userId: userId as string,
+          archivedAt: null,
+        },
+        select: { id: true },
+      });
+      validAccountIdSet = new Set(accRows.map((a) => a.id));
+    }
+    for (let i = 0; i < normalisedRows.length; i++) {
+      const nr = normalisedRows[i];
+      if (nr.accountId && !validAccountIdSet.has(nr.accountId)) {
+        addError(i, "Payment account not found or archived");
+      }
+    }
+    if (batchAccountRaw && !validAccountIdSet.has(batchAccountRaw)) {
+      return res.status(400).json({
+        success: false,
+        message: "The selected payment account was not found or is archived",
+        errors: { accountId: ["Account not found or archived"] },
       });
     }
 

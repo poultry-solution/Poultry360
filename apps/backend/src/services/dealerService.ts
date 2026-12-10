@@ -430,6 +430,9 @@ export class DealerService {
       discount: { type: DiscountType; value: number } | null;
       paidAmount: number;
       paymentMethod: string;
+      /** Per-row override of the batch cashbookAccountId. Ownership + archive
+       * status are pre-validated by the controller; the service trusts the id. */
+      accountId?: string | null;
       notes: string | null;
       invoiceNumber: string | null; // null = auto
       date: Date;
@@ -474,16 +477,21 @@ export class DealerService {
     const created = await prisma.$transaction(async (tx) => {
       const result: CreatedSale[] = [];
 
-      // All rows in a batch share the same cashbookAccountId; look the account
-      // type up once and reuse the derived method. Payment Method dropdown
-      // was removed from the UI.
-      let batchDerivedMethod: string | null = null;
-      if (cashbookAccountId) {
-        const pickedAccount = await tx.cashAccount.findUnique({
-          where: { id: cashbookAccountId },
-          select: { type: true },
+      // Pre-fetch the type for every account referenced in this batch (batch
+      // default + any per-row overrides) in a single query so the per-row
+      // method derivation is a map lookup rather than N DB calls.
+      const referencedAccountIds = new Set<string>();
+      if (cashbookAccountId) referencedAccountIds.add(cashbookAccountId);
+      for (const r of rows) {
+        if (r.accountId) referencedAccountIds.add(r.accountId);
+      }
+      const accountTypeById = new Map<string, "CASH" | "BANK">();
+      if (referencedAccountIds.size > 0) {
+        const accRows = await tx.cashAccount.findMany({
+          where: { id: { in: Array.from(referencedAccountIds) } },
+          select: { id: true, type: true },
         });
-        batchDerivedMethod = derivePaymentMethodFromAccountType(pickedAccount?.type);
+        for (const a of accRows) accountTypeById.set(a.id, a.type);
       }
 
       // Running ledger balance tracked in-memory. Reading `lastLedgerEntry` on
@@ -555,6 +563,14 @@ export class DealerService {
           },
         });
 
+        // Row's effective payment account: explicit per-row override wins,
+        // else the batch's cashbookAccountId, else null (will fall back to the
+        // owner's default Cash account on the autopost side).
+        const rowAccountId = row.accountId ?? cashbookAccountId ?? null;
+        const rowDerivedMethod = rowAccountId
+          ? derivePaymentMethodFromAccountType(accountTypeById.get(rowAccountId))
+          : null;
+
         let bulkInitialSalePaymentId: string | null = null;
         if (row.paidAmount > 0) {
           const payment = await tx.dealerSalePayment.create({
@@ -562,9 +578,9 @@ export class DealerService {
               amount: new Prisma.Decimal(row.paidAmount),
               date: row.date,
               description: "Initial payment",
-              paymentMethod: batchDerivedMethod ?? row.paymentMethod,
+              paymentMethod: rowDerivedMethod ?? row.paymentMethod,
               saleId: sale.id,
-              accountId: cashbookAccountId ?? null,
+              accountId: rowAccountId,
             },
           });
           bulkInitialSalePaymentId = payment.id;
@@ -578,7 +594,7 @@ export class DealerService {
           });
           if (dealerRow?.ownerId) {
             const accountId =
-              cashbookAccountId ?? (await ensureCashAccountId(tx, dealerRow.ownerId));
+              rowAccountId ?? (await ensureCashAccountId(tx, dealerRow.ownerId));
             await postDealerSalePaymentMovement({
               tx,
               userId: dealerRow.ownerId,

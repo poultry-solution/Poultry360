@@ -113,7 +113,7 @@ export function AddPurchaseDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-white">
+      <DialogContent className="sm:max-w-md bg-white">
         <DialogHeader>
           <DialogTitle>
             {hasExistingPurchase ? "Add another purchase lot" : "Add purchase cost"}

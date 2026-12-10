@@ -1,44 +1,63 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+/**
+ * Broiler-sale entry — single dense table layout, feature-parity with /broiler.
+ * Shares the exact same mutation + row payload shape (`BulkBroilerRow` /
+ * `BulkBroilerRowInput`). Per-row controls (discount type, payment method,
+ * custom invoice, mark paid) live in the ⋮ menu; the shared farmer/date and
+ * optional purchase block sit above the table. Cashflow account picker, server
+ * error mapping and sessionStorage draft are all wired in — losing EOD entries
+ * to a refresh or an unexpected 400 is not acceptable for this page.
+ */
+
+import { useEffect, useMemo, useState, KeyboardEvent, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bird, Package } from "lucide-react";
+import {
+  ArrowLeft, Bird, CalendarDays, ChevronDown, ChevronRight,
+  Coins, MoreVertical, Package, Plus, Scale, Trash2, TrendingUp, Users, Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Label } from "@/common/components/ui/label";
 import { AppLoadingScreen } from "@/common/components/ui/loading-screen";
 import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
 import { convertADtoBS, getNepalTodayAd } from "@/common/lib/nepali-date";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/common/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/common/components/ui/select";
 import { useSearchableCustomerSelect } from "@/hooks/useSearchableCustomerSelect";
 import { ACCOUNT_FEATURE_KEYS, useAccountFeature } from "@/fetchers/accountFeatureQueries";
 import { useAuthStore } from "@/common/store/store";
+import { useGetCashflowAccountOptions } from "@/fetchers/dealer/dealerCashflowQueries";
 import {
   BulkBroilerRowInput,
-  BulkBroilerSaleResult,
   useCreateBulkBroilerSales,
 } from "@/fetchers/dealer/dealerSaleQueries";
-import { useGetCashflowAccountOptions } from "@/fetchers/dealer/dealerCashflowQueries";
-import { AccountPicker } from "@/components/cashflow/AccountPicker";
-import { BroilerBulkTable } from "./_components/BroilerBulkTable";
-import { BroilerBulkSummary } from "./_components/BroilerBulkSummary";
-import { BroilerPurchaseCard } from "./_components/BroilerPurchaseCard";
-import { BulkSaveProgressDialog } from "./_components/BulkSaveProgressDialog";
 import {
   BulkBroilerPurchase,
   BulkBroilerRow,
   BulkRowBuyer,
   derivePurchase,
   deriveRow,
+  formatCurrency,
   hasPurchaseData,
-  isRowTouched,
   makeEmptyPurchase,
   makeEmptyRow,
+  round2,
 } from "./_components/types";
 
-export default function NewBroilerBulkSalePage() {
+export default function NewBroilerTableSalePage() {
   const router = useRouter();
   const feature = useAccountFeature(ACCOUNT_FEATURE_KEYS.DEALER_BROILER_SALES_AND_SETTLEMENTS);
 
@@ -50,30 +69,21 @@ export default function NewBroilerBulkSalePage() {
 
   if (feature.isLoading) return <AppLoadingScreen message="Loading..." />;
   if (!feature.isEnabled) return null;
-
-  return <NewBroilerBulkSaleContent />;
+  return <Content />;
 }
 
-// EOD entry is slow and painful — if the save fails for any reason the user's
-// typed data must survive. Two layers of protection:
-//   1. Every error path in `handleSave` returns WITHOUT touching the rows
-//      state (verified below).
-//   2. A draft is written to sessionStorage on every state change and
-//      restored on mount, so even a hard refresh / accidental tab close
-//      doesn't lose the half-filled form. The draft is wiped only after a
-//      successful save navigates away.
-// Key is scoped by the authenticated user id so swapping accounts in the same
-// browser tab doesn't leak one dealer's half-filled form to another.
+// Draft survives refresh / tab close — EOD entry is slow, losing it is painful.
+// Scoped by userId so swapping accounts in the same browser tab doesn't leak
+// one dealer's draft into another's form.
 const draftKeyFor = (userId: string | undefined) =>
-  userId ? `dealer-broiler-bulk-draft-v1:${userId}` : null;
+  userId ? `dealer-broiler-table-draft-v1:${userId}` : null;
 
 interface DraftPayload {
   sourceFarmerId: string;
   sourceFarmer: BulkRowBuyer | null;
   sharedDate: string;
-  showCustomInvoice: boolean;
   rows: BulkBroilerRow[];
-  purchase?: BulkBroilerPurchase;
+  purchase: BulkBroilerPurchase;
 }
 
 function readDraft(key: string | null): DraftPayload | null {
@@ -94,7 +104,7 @@ function writeDraft(key: string | null, payload: DraftPayload): void {
   try {
     window.sessionStorage.setItem(key, JSON.stringify(payload));
   } catch {
-    // Ignore quota / disabled sessionStorage — this is best-effort.
+    // Quota / disabled sessionStorage — best-effort only.
   }
 }
 
@@ -107,140 +117,143 @@ function clearDraft(key: string | null): void {
   }
 }
 
-function NewBroilerBulkSaleContent() {
+function Content() {
   const router = useRouter();
-  const sourceFarmerSelect = useSearchableCustomerSelect();
   const bulkCreate = useCreateBulkBroilerSales();
   const userId = useAuthStore((state) => state.user?.id);
   const draftKey = draftKeyFor(userId);
-
   const initial = useMemo(() => readDraft(draftKey), [draftKey]);
 
   const [sourceFarmerId, setSourceFarmerId] = useState(initial?.sourceFarmerId ?? "");
   const [sourceFarmer, setSourceFarmer] = useState<BulkRowBuyer | null>(initial?.sourceFarmer ?? null);
   const [sharedDate, setSharedDate] = useState(initial?.sharedDate || getNepalTodayAd());
-  const [showCustomInvoice, setShowCustomInvoice] = useState(initial?.showCustomInvoice ?? false);
   const [rows, setRows] = useState<BulkBroilerRow[]>(
     () => (initial?.rows && initial.rows.length > 0 ? initial.rows : [makeEmptyRow()])
   );
-  // Preview-only purchase block. Not sent to the backend yet; lives in draft
-  // so a refresh preserves it.
   const [purchase, setPurchase] = useState<BulkBroilerPurchase>(
     () => initial?.purchase ?? makeEmptyPurchase()
   );
-
   const [attemptedSave, setAttemptedSave] = useState(false);
-  // One cashflow account for the whole batch — matches backend wiring. Picker
-  // only appears when the dealer has bank accounts; otherwise everything
-  // defaults to Cash on the backend.
-  const [accountId, setAccountId] = useState("");
+  const addRowBtnRef = useRef<HTMLButtonElement>(null);
+
+  // Account choice happens per-row via the ⋮ menu. Default for every row is
+  // Cash (the backend falls back to the owner's Cash account when a row has
+  // no accountId). We still fetch the account list to populate the per-row
+  // picker — hiding it when the dealer has <2 usable accounts.
   const accountsQ = useGetCashflowAccountOptions();
   const cashflowAccounts = accountsQ.data ?? [];
-  useEffect(() => {
-    if (!accountId && cashflowAccounts.length > 0) {
-      const cash = cashflowAccounts.find((a) => a.type === "CASH");
-      if (cash) setAccountId(cash.id);
-    }
-  }, [accountId, cashflowAccounts]);
-  // Keyed by rowId so the mapping survives row reorderings / removals.
+
+  // Server-reported errors, keyed by rowId so reorders/removals keep the
+  // mapping correct. Cleared per-row on any edit so the red doesn't linger.
   const [serverRowErrors, setServerRowErrors] = useState<Record<string, string[]>>({});
   const [serverPurchaseErrors, setServerPurchaseErrors] = useState<string[]>([]);
-  const [progressOpen, setProgressOpen] = useState(false);
-  const [savedSales, setSavedSales] = useState<BulkBroilerSaleResult[]>([]);
 
-  // Persist draft on every form-state change (not progress / save flags).
+  const sourceSelect = useSearchableCustomerSelect();
+  const buyerSelect = useSearchableCustomerSelect();
+
+  // Persist draft on every form-state change.
   useEffect(() => {
-    writeDraft(draftKey, { sourceFarmerId, sourceFarmer, sharedDate, showCustomInvoice, rows, purchase });
-  }, [draftKey, sourceFarmerId, sourceFarmer, sharedDate, showCustomInvoice, rows, purchase]);
+    writeDraft(draftKey, { sourceFarmerId, sourceFarmer, sharedDate, rows, purchase });
+  }, [draftKey, sourceFarmerId, sourceFarmer, sharedDate, rows, purchase]);
 
   const derived = useMemo(
-    () => rows.map((row) => deriveRow(row, sourceFarmerId)),
-    [rows, sourceFarmerId]
+    () => rows.map((r) => deriveRow(r, sourceFarmerId)),
+    [rows, sourceFarmerId],
   );
   const purchaseDerived = useMemo(() => derivePurchase(purchase), [purchase]);
-
-  const anyClientRowErrors = derived.some((d) => d.errors.length > 0);
+  const anyRowErrors = derived.some((d) => d.errors.length > 0);
   const canSave =
-    !!sourceFarmerId &&
-    rows.length > 0 &&
-    !anyClientRowErrors &&
-    purchaseDerived.errors.length === 0;
+    !!sourceFarmerId && rows.length > 0 && !anyRowErrors && purchaseDerived.errors.length === 0;
   const saving = bulkCreate.isPending;
 
+  const totals = useMemo(() => {
+    const revenue = derived.reduce((s, d) => s + d.lineTotal, 0);
+    const paid = rows.reduce((s, r) => s + r.paidAmount, 0);
+    const weight = rows.reduce((s, r) => s + r.weightKg, 0);
+    const birds = rows.reduce((s, r) => s + (r.broilerCount ?? 0), 0);
+    const profit = purchaseDerived.hasData && purchase.totalCost > 0
+      ? round2(revenue - purchase.totalCost)
+      : null;
+    return { revenue, paid, due: Math.max(0, revenue - paid), weight, birds, profit };
+  }, [derived, rows, purchase, purchaseDerived]);
+
   const changePurchase = (patch: Partial<BulkBroilerPurchase>) => {
-    setPurchase((prev) => ({ ...prev, ...patch }));
-    // Clear server-reported purchase errors on any edit so they don't linger
-    // after the dealer has already corrected the field.
+    setPurchase((prev) => {
+      const next = { ...prev, ...patch };
+      if (!next.totalCostTouched &&
+        !Object.prototype.hasOwnProperty.call(patch, "totalCost") &&
+        !Object.prototype.hasOwnProperty.call(patch, "totalCostTouched")) {
+        if (next.weightKg > 0 && next.ratePerKg > 0) {
+          next.totalCost = round2(next.weightKg * next.ratePerKg);
+        }
+      }
+      return next;
+    });
     if (serverPurchaseErrors.length > 0) setServerPurchaseErrors([]);
   };
 
-  const handleSourceFarmerChange = (value: string, option?: any) => {
-    const data: any = option?.data || null;
+  const clearRowServerErrors = (id: string) => {
+    setServerRowErrors((prev) => {
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
+
+  const changeRow = (id: string, patch: Partial<BulkBroilerRow>) => {
+    setRows((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    );
+    clearRowServerErrors(id);
+  };
+
+  const addRow = () => setRows((prev) => [...prev, makeEmptyRow()]);
+  // If it's the last remaining row the user still gets a reset — the table
+  // can never be row-less, but "clear" is the obvious intent of hitting trash.
+  const removeRow = (id: string) => {
+    setRows((prev) => {
+      if (prev.length <= 1) return [makeEmptyRow()];
+      return prev.filter((r) => r.id !== id);
+    });
+    clearRowServerErrors(id);
+  };
+
+  const handleSourceChange = (value: string, opt?: any) => {
+    const data: any = opt?.data || null;
     setSourceFarmerId(value);
     setSourceFarmer(
-      data ? { id: data.id, name: data.name, phone: data.phone ?? null, address: data.address ?? null } : null
+      data ? { id: data.id, name: data.name, phone: data.phone ?? null, address: data.address ?? null } : null,
     );
   };
 
-  const changeRow = (rowId: string, patch: Partial<BulkBroilerRow>) => {
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.id !== rowId) return r;
-        const next: BulkBroilerRow = { ...r, ...patch };
-        // Auto-track paidAmount to the new line total so the default row
-        // reads "fully paid". Once the dealer types into paid themselves,
-        // `paidAmountTouched` flips and we stop clobbering it.
-        if (
-          !next.paidAmountTouched &&
-          !Object.prototype.hasOwnProperty.call(patch, "paidAmount") &&
-          !Object.prototype.hasOwnProperty.call(patch, "paidAmountTouched")
-        ) {
-          const d = deriveRow(next, sourceFarmerId);
-          next.paidAmount = d.lineTotal;
-        }
-        return next;
-      })
-    );
-    // Clear this row's server errors on any edit so they don't linger.
-    setServerRowErrors((prev) => {
-      if (!prev[rowId]) return prev;
-      const next = { ...prev };
-      delete next[rowId];
-      return next;
-    });
-  };
-  const removeRow = (rowId: string) => {
-    setRows((prev) => (prev.length <= 1 ? prev : prev.filter((r) => r.id !== rowId)));
-    setServerRowErrors((prev) => {
-      if (!prev[rowId]) return prev;
-      const next = { ...prev };
-      delete next[rowId];
-      return next;
-    });
-  };
-  const addRow = () => {
-    setRows((prev) => [...prev, makeEmptyRow()]);
+  const handleBuyerChange = (rowId: string, value: string, opt?: any) => {
+    const data: any = opt?.data || null;
+    const buyer: BulkRowBuyer | null = data
+      ? { id: data.id, name: data.name, phone: data.phone ?? null, address: data.address ?? null }
+      : null;
+    changeRow(rowId, { buyerId: value, buyer });
   };
 
   const buildPayload = (): BulkBroilerRowInput[] =>
-    rows.map((row) => ({
-      buyerId: row.buyerId,
-      weightKg: row.weightKg,
-      broilerCount: row.broilerCount,
-      ratePerKg: row.ratePerKg,
-      discount: row.discountValue > 0
-        ? { type: row.discountType, value: row.discountValue }
+    rows.map((r) => ({
+      buyerId: r.buyerId,
+      weightKg: r.weightKg,
+      broilerCount: r.broilerCount,
+      ratePerKg: r.ratePerKg,
+      discount: r.discountValue > 0
+        ? { type: r.discountType, value: r.discountValue }
         : null,
-      paidAmount: row.paidAmount,
-      paymentMethod: row.paymentMethod,
-      notes: row.notes.trim() || undefined,
-      // Only send custom invoice numbers when the "Set custom invoice numbers
-      // per row" toggle is on; otherwise let the backend auto-generate. The
-      // row still remembers its typed value so toggling back on restores it.
-      invoiceNumber: showCustomInvoice && row.invoiceNumber.trim()
-        ? row.invoiceNumber.trim()
-        : undefined,
-      date: row.dateOverride || sharedDate,
+      paidAmount: r.paidAmount,
+      paymentMethod: r.paymentMethod,
+      // Per-row override of the batch account. Backend treats `undefined` as
+      // "use batch default".
+      accountId: r.accountId ?? undefined,
+      notes: undefined,
+      // Only send custom invoice when the dealer typed one; otherwise let the
+      // backend auto-generate. Entered per-row via the ⋮ menu.
+      invoiceNumber: r.invoiceNumber.trim() || undefined,
+      date: sharedDate,
     }));
 
   const handleSave = async () => {
@@ -249,20 +262,17 @@ function NewBroilerBulkSaleContent() {
       toast.error("Fix the highlighted rows before saving.");
       return;
     }
-
-    // Snapshot rowIndex → rowId before we send; the server returns per-row
-    // errors by index and we need to re-map them back to row ids.
+    // Server returns per-row errors indexed by position; we remap to rowIds so
+    // row reorders/removals between save and error-display stay consistent.
     const indexToId = rows.map((r) => r.id);
-
     try {
       setServerRowErrors({});
       setServerPurchaseErrors([]);
-      const result = await bulkCreate.mutateAsync({
+      await bulkCreate.mutateAsync({
         sourceFarmerId,
         rows: buildPayload(),
-        accountId: accountId || undefined,
-        // Only include the purchase block when the dealer actually entered
-        // something — keeps the audit cleaner and the backend skips validation.
+        // No batch-level account — each row either carries its own override
+        // or relies on the backend Cash default.
         ...(hasPurchaseData(purchase)
           ? {
               purchase: {
@@ -275,20 +285,18 @@ function NewBroilerBulkSaleContent() {
             }
           : {}),
       });
-      // Only on real success do we clear the draft and open the success
-      // dialog. Nothing above or below this line touches `rows`, so every
-      // error path below leaves the form intact for the user to fix + retry.
+      // Only clear the draft after a confirmed success. Every error path below
+      // leaves rows / purchase / accountId untouched so the dealer's entries
+      // survive to retry.
       clearDraft(draftKey);
-      setSavedSales(result.data.sales);
-      setProgressOpen(true);
+      toast.success(`Saved ${rows.length} broiler sale${rows.length === 1 ? "" : "s"}`);
+      router.push("/dealer/dashboard/sales");
     } catch (err: any) {
       const resp = err?.response?.data;
       const code = resp?.code;
       const status = err?.response?.status;
 
       if (code === "ACCOUNT_FEATURE_DISABLED") {
-        // Admin turned the feature off mid-session. Keep the draft so if
-        // the feature comes back the user doesn't lose their entries.
         toast.error("Broiler sales were turned off for this account.");
         router.replace("/dealer/dashboard/sales");
         return;
@@ -322,208 +330,651 @@ function NewBroilerBulkSaleContent() {
       }
 
       toast.error(
-        `${resp?.message || err?.message || "Failed to save broiler sales."} Your entries are kept — fix and retry.`
+        `${resp?.message || err?.message || "Failed to save broiler sales."} Your entries are kept — fix and retry.`,
       );
     }
   };
 
-  const handleCloseProgress = () => {
-    setProgressOpen(false);
-    if (savedSales.length > 0) {
-      // Successful save already cleared the draft; navigate away.
-      router.push("/dealer/dashboard/sales");
+  // Enter in the last input of a row → add a new row and focus it.
+  const onCellKeyDown = (e: KeyboardEvent<HTMLInputElement>, rowIdx: number, colIdx: number, lastCol: number) => {
+    if (e.key === "Enter" && colIdx === lastCol && rowIdx === rows.length - 1) {
+      e.preventDefault();
+      addRow();
     }
   };
 
+  const showErrors = attemptedSave;
+
   return (
-    <div className="space-y-6">
+    <div className="flex min-h-full flex-col gap-3 px-2 py-3 md:px-4">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/dealer/dashboard/sales">
+            <Button variant="ghost" size="icon" className="h-9 w-9">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight flex items-center gap-2">
-              <Bird className="h-6 w-6 text-amber-600" />
-              New broiler sales
-            </h1>
-            <p className="text-sm md:text-base text-muted-foreground">
-              Enter one row per buyer. All rows share this source farmer.
+            <h1 className="text-xl font-semibold leading-tight md:text-2xl">New broiler sales</h1>
+            <p className="text-xs text-muted-foreground">
+              Table entry · Experimental
             </p>
           </div>
         </div>
-        <Link
-          href="/dealer/dashboard/sales/new"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+      </div>
+
+      {/* Shared controls — stacked on mobile; farmer gets 2/3, date 1/3 on desktop */}
+      <div className="grid grid-cols-1 gap-3 rounded-lg border bg-gradient-to-br from-amber-50/60 to-white p-3 md:grid-cols-[2fr_1fr]">
+        <Field
+          icon={<Bird className="h-3.5 w-3.5" />}
+          label="Source farmer (whose birds are these)"
+          error={!sourceFarmerId && showErrors ? "Required" : undefined}
         >
-          <Package className="h-4 w-4" />
-          Switch to feed / product sale
-        </Link>
+          <SearchableSelect
+            value={sourceFarmerId}
+            onValueChange={handleSourceChange}
+            options={sourceSelect.options}
+            isLoading={sourceSelect.isLoading}
+            onSearch={sourceSelect.onSearch}
+            placeholder="Search farmer…"
+            displayValue={sourceFarmer?.name}
+            className={!sourceFarmerId && showErrors ? "border-red-400" : ""}
+          />
+        </Field>
+        <Field icon={<CalendarDays className="h-3.5 w-3.5" />} label="Sale date">
+          <NepaliDatePicker
+            defaultDate={convertADtoBS(sharedDate)}
+            onChange={({ adDate }) => setSharedDate(adDate.split("T")[0])}
+            className="w-full rounded-md border border-input"
+            theme="light"
+            language="en"
+          />
+        </Field>
       </div>
 
-      {/* Main layout */}
-      <div className="grid gap-6 2xl:grid-cols-3">
-        <div className="space-y-6 2xl:col-span-2">
-          {/* Shared card */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Shared across all buyers</CardTitle>
-              <CardDescription>Farmer whose chickens are being sold, plus the default date.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Source farmer</Label>
-                <SearchableSelect
-                  value={sourceFarmerId}
-                  onValueChange={handleSourceFarmerChange}
-                  options={sourceFarmerSelect.options}
-                  placeholder="Select source farmer"
-                  searchPlaceholder="Search farmers..."
-                  emptyText="No matching customers"
-                  isLoading={sourceFarmerSelect.isLoading}
-                  onSearch={sourceFarmerSelect.onSearch}
-                  displayValue={sourceFarmer?.name}
-                />
-                {sourceFarmer && (
-                  <p className="text-xs text-muted-foreground">
-                    {sourceFarmer.phone || "No phone"} · {sourceFarmer.address || "No address"}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label>Date (default for all rows)</Label>
-                <NepaliDatePicker
-                  defaultDate={convertADtoBS(sharedDate) as any}
-                  onChange={({ adDate }: { bsDate: string; adDate: string }) => {
-                    const ymd = adDate.includes("T") ? adDate.split("T")[0] : adDate;
-                    setSharedDate(ymd);
-                  }}
-                  className="w-full rounded-md border border-input"
-                  theme="light"
-                  language="en"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Each row can override this date from its ⋮ menu.
-                </p>
-              </div>
-              <div className="md:col-span-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Any lingering "Invoice already exists" row errors
-                    // reference values we may no longer be sending — clear
-                    // them so the user sees a fresh state.
-                    setServerRowErrors({});
-                    setShowCustomInvoice((v) => !v);
-                  }}
-                  className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs ${
-                    showCustomInvoice
-                      ? "border-primary/40 bg-primary/5 text-primary"
-                      : "border-dashed border-muted-foreground/30 text-muted-foreground hover:border-muted-foreground/50"
-                  }`}
-                >
-                  <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border ${
-                    showCustomInvoice ? "bg-primary border-primary" : "border-muted-foreground/50"
-                  }`}>
-                    {showCustomInvoice && <span className="text-[10px] leading-none text-white">✓</span>}
-                  </span>
-                  Set custom invoice numbers per row
-                </button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Cash & Bank: one account for the whole batch. Picker only shows
-              when the dealer has added at least one bank account. */}
-          {cashflowAccounts.some((a) => a.type === "BANK" && a.archivedAt === null) && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Money received into</CardTitle>
-                <CardDescription>
-                  All sales in this batch will post their paid portion to this account.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <AccountPicker
-                  accounts={cashflowAccounts}
-                  value={accountId}
-                  onChange={setAccountId}
-                  autoHideSingleCash
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Optional: what you paid the source farmer */}
-          <BroilerPurchaseCard
-            purchase={purchase}
-            derived={purchaseDerived}
-            serverErrors={serverPurchaseErrors}
-            showErrors={attemptedSave || hasPurchaseData(purchase)}
-            onChange={changePurchase}
-          />
-
-          {/* The table / card stack */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Buyers</CardTitle>
-              <CardDescription>
-                Each row is one sale with its own weight, rate, discount and payment.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <BroilerBulkTable
-                rows={rows}
-                derived={derived}
-                showErrorsForRow={(rowId) => {
-                  if (attemptedSave) return true;
-                  const r = rows.find((x) => x.id === rowId);
-                  return r ? isRowTouched(r) : false;
-                }}
-                serverErrorsForRow={(rowId) => serverRowErrors[rowId] || []}
-                showCustomInvoice={showCustomInvoice}
-                onChangeRow={changeRow}
-                onRemoveRow={removeRow}
-                onAddRow={addRow}
-              />
-            </CardContent>
-          </Card>
-
-          {!sourceFarmerId && (
-            <p className="text-sm text-amber-800">
-              Pick a source farmer above to enable saving.
-            </p>
-          )}
+      {!sourceFarmerId ? (
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-amber-200 bg-amber-50/40 p-8 text-center">
+          <Bird className="h-8 w-8 text-amber-600" />
+          <div className="mt-2 text-base font-medium">Pick a source farmer above</div>
+          <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+            Every broiler sale needs to know whose birds they are — select the farmer to start recording sales.
+          </p>
         </div>
+      ) : (
+      <>
+      {/* Purchase (optional) — what the dealer paid the farmer; drives rough profit */}
+      <PurchaseBlock
+        purchase={purchase}
+        derived={purchaseDerived}
+        serverErrors={serverPurchaseErrors}
+        showErrors={showErrors}
+        onChange={changePurchase}
+        profit={totals.profit}
+        revenue={totals.revenue}
+      />
 
-        {/* Sticky summary */}
-        <div className="2xl:col-span-1">
-          <div className="2xl:sticky 2xl:top-6">
-            <BroilerBulkSummary
-              rows={rows}
-              derived={derived}
-              purchase={purchase}
-              disabled={!canSave}
-              saving={saving}
-              onSave={handleSave}
-              onCancel={() => {
-                // Explicit cancel = user abandoning the draft on purpose.
-                clearDraft(draftKey);
-                router.push("/dealer/dashboard/sales");
-              }}
-            />
+      {/* Table */}
+      <div className="overflow-x-auto rounded-lg border bg-white shadow-sm">
+        <table className="w-full min-w-[1080px] table-fixed text-base">
+          <thead className="bg-gradient-to-b from-slate-100 to-slate-50 text-xs font-semibold uppercase tracking-wide text-foreground">
+            <tr>
+              <th className="w-10 px-2 py-2 text-left">#</th>
+              <th className="w-[160px] px-2 py-2 text-left">Buyer</th>
+              <th className="w-24 px-2 py-2 text-right">Birds</th>
+              <th className="w-28 px-2 py-2 text-right">Weight (kg)</th>
+              <th className="w-28 px-2 py-2 text-right">Rate (रू)</th>
+              <th className="w-24 px-2 py-2 text-right">Disc</th>
+              <th className="w-32 px-2 py-2 text-right">Line total</th>
+              <th className="w-28 px-2 py-2 text-right">Paid</th>
+              <th className="w-28 px-2 py-2 text-right">Due</th>
+              <th className="w-10 px-2 py-2" />
+              <th className="w-10 px-2 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, idx) => {
+              const d = derived[idx];
+              const srvErrs = serverRowErrors[r.id] || [];
+              // Server errors always surface (they happened). Client errors
+              // only after an attempted save, to avoid shouting at an in-flight
+              // row.
+              const clientErrs = showErrors ? d.errors : [];
+              const invalid = clientErrs.length > 0 || srvErrs.length > 0;
+              return (
+                <tr key={r.id} className={invalid ? "bg-red-50" : "hover:bg-muted/20"}>
+                  <td className="px-2 py-1 text-sm text-muted-foreground">{idx + 1}</td>
+                  <td className="w-[160px] max-w-[160px] overflow-hidden px-2 py-1">
+                    <SearchableSelect
+                      value={r.buyerId}
+                      onValueChange={(v, o) => handleBuyerChange(r.id, v, o)}
+                      options={buyerSelect.options}
+                      isLoading={buyerSelect.isLoading}
+                      onSearch={buyerSelect.onSearch}
+                      placeholder="Buyer…"
+                      displayValue={r.buyer?.name}
+                      className="w-full truncate"
+                    />
+                  </td>
+                  <GridNumCell
+                    value={r.broilerCount ?? ""}
+                    onChange={(v) => changeRow(r.id, { broilerCount: v === "" ? null : Math.max(0, Math.round(Number(v))) })}
+                    step={1}
+                    placeholder=""
+                    onKeyDown={(e) => onCellKeyDown(e, idx, 2, 7)}
+                    disabled={!r.buyerId}
+                  />
+                  <GridNumCell
+                    value={r.weightKg || ""}
+                    onChange={(v) => changeRow(r.id, { weightKg: Number(v) || 0 })}
+                    step={0.01}
+                    onKeyDown={(e) => onCellKeyDown(e, idx, 3, 7)}
+                    disabled={!r.buyerId}
+                  />
+                  <GridNumCell
+                    value={r.ratePerKg || ""}
+                    onChange={(v) => changeRow(r.id, { ratePerKg: Number(v) || 0 })}
+                    step={0.01}
+                    onKeyDown={(e) => onCellKeyDown(e, idx, 4, 7)}
+                    disabled={!r.buyerId}
+                  />
+                  <td className="px-2 py-1">
+                    <div className={`flex items-center rounded border border-input bg-background focus-within:ring-1 focus-within:ring-primary ${!r.buyerId ? "bg-muted/40 opacity-60" : ""}`}>
+                      <input
+                        inputMode="decimal"
+                        step={0.1}
+                        disabled={!r.buyerId}
+                        className="w-full bg-transparent px-2 py-1 text-right text-base tabular-nums focus:outline-none disabled:cursor-not-allowed"
+                        value={r.discountValue || ""}
+                        placeholder={!r.buyerId ? "—" : "0"}
+                        onChange={(e) => {
+                          const raw = Number(e.target.value) || 0;
+                          const capped = r.discountType === "PERCENT" ? Math.max(0, Math.min(100, raw)) : Math.max(0, raw);
+                          changeRow(r.id, { discountValue: capped });
+                        }}
+                        onKeyDown={(e) => onCellKeyDown(e, idx, 5, 7)}
+                      />
+                      <span className="pr-2 text-[11px] font-medium text-muted-foreground">
+                        {r.discountType === "PERCENT" ? "%" : "रू"}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="overflow-hidden whitespace-nowrap px-2 py-1 text-right font-medium tabular-nums">
+                    {d.lineTotal > 0 ? formatCurrency(d.lineTotal) : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-2 py-1">
+                    <input
+                      inputMode="decimal"
+                      disabled={!r.buyerId}
+                      className="w-full rounded border border-input bg-background px-2 py-1 text-right text-base tabular-nums focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40 disabled:opacity-60"
+                      value={r.paidAmount || ""}
+                      placeholder={!r.buyerId ? "—" : "0"}
+                      onChange={(e) => changeRow(r.id, { paidAmount: Number(e.target.value) || 0 })}
+                      onKeyDown={(e) => onCellKeyDown(e, idx, 7, 7)}
+                    />
+                  </td>
+                  <td className="overflow-hidden whitespace-nowrap px-2 py-1 text-right text-base tabular-nums text-orange-700">
+                    {d.dueAmount > 0 ? formatCurrency(d.dueAmount) : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-2 py-1 text-right">
+                    <RowActionsMenu
+                      row={r}
+                      lineTotal={d.lineTotal}
+                      disabled={!r.buyerId}
+                      accounts={cashflowAccounts}
+                      onMarkPaidFull={() => changeRow(r.id, { paidAmount: d.lineTotal })}
+                      onSetDiscountType={(type) => {
+                        // Cap existing value if switching to %; leave as-is for FLAT.
+                        const nextValue = type === "PERCENT" ? Math.min(100, r.discountValue) : r.discountValue;
+                        changeRow(r.id, { discountType: type, discountValue: nextValue });
+                      }}
+                      onSetInvoice={(invoiceNumber) => changeRow(r.id, { invoiceNumber })}
+                      onSetAccountId={(id) => changeRow(r.id, { accountId: id })}
+                    />
+                  </td>
+                  <td className="px-2 py-1 text-right">
+                    <button
+                      type="button"
+                      className="rounded p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-700"
+                      onClick={() => removeRow(r.id)}
+                      title={rows.length <= 1 ? "Clear this row" : "Remove row"}
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td colSpan={11} className="px-2 py-2">
+                <button
+                  ref={addRowBtnRef}
+                  type="button"
+                  onClick={addRow}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/40 py-2 text-sm font-medium text-muted-foreground transition hover:border-foreground/60 hover:bg-muted/60 hover:text-foreground"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add buyer row
+                  <span className="hidden text-muted-foreground/70 md:inline"> · or press Enter in the last cell</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* Per-row errors (compact summary) — union of client-side derivation
+          and anything the server rejected on the last attempt. */}
+      {(() => {
+        const anyServerRowErrors = Object.values(serverRowErrors).some((x) => x.length > 0);
+        if (!showErrors && !anyServerRowErrors) return null;
+        return (
+          <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <div className="font-medium">Fix these rows to save:</div>
+            <ul className="mt-1 list-inside list-disc space-y-0.5">
+              {rows.map((r, i) => {
+                const client = showErrors ? derived[i].errors : [];
+                const server = serverRowErrors[r.id] || [];
+                const merged = [...client, ...server];
+                if (merged.length === 0) return null;
+                return (
+                  <li key={r.id}>
+                    Row {i + 1}: {merged.join(", ")}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })()}
+
+      </>
+      )}
+
+      {/* Footer: totals + save.
+          Mobile/small screens → sits at the end of the page content normally.
+          md+ → sticks to the bottom of the viewport while scrolling. */}
+      <div className="z-20 mt-auto -mx-2 rounded-t-lg border border-b-0 bg-gradient-to-br from-white to-slate-50 p-3 shadow-[0_-4px_12px_-6px_rgba(0,0,0,0.08)] backdrop-blur supports-[backdrop-filter]:from-white/90 supports-[backdrop-filter]:to-slate-50/80 md:sticky md:bottom-0 md:-mx-4 md:p-4 lg:p-5">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-x-5">
+          {/* Mobile: 3-col grid so chips stay equal-width (no "one chip alone" wrap).
+              Rough profit spans all 3 columns as the bottom-line row.
+              Desktop: inline flex-wrap. */}
+          <div className="grid grid-cols-3 gap-x-3 gap-y-2 md:flex md:flex-wrap md:items-center md:gap-x-5 md:gap-y-1">
+            <Stat icon={<Users className="h-3 w-3 md:h-3.5 md:w-3.5" />} label="Buyers" value={String(rows.length)} />
+            <Stat icon={<Bird className="h-3 w-3 md:h-3.5 md:w-3.5" />} label="Birds" value={totals.birds > 0 ? String(totals.birds) : "—"} />
+            <Stat icon={<Scale className="h-3 w-3 md:h-3.5 md:w-3.5" />} label="Weight" value={totals.weight > 0 ? `${totals.weight.toFixed(2)} kg` : "—"} />
+            <Stat icon={<TrendingUp className="h-3 w-3 md:h-3.5 md:w-3.5" />} label="Revenue" value={formatCurrency(totals.revenue)} valueClass="font-semibold" />
+            <Stat icon={<Coins className="h-3 w-3 md:h-3.5 md:w-3.5" />} label="Paid" value={formatCurrency(totals.paid)} valueClass="text-emerald-700" />
+            <Stat icon={<Wallet className="h-3 w-3 md:h-3.5 md:w-3.5" />} label="Due" value={formatCurrency(totals.due)} valueClass="text-orange-700" />
+            {totals.profit !== null && (
+              <div className="col-span-3 md:col-auto">
+                <Stat
+                  icon={<TrendingUp className="h-3 w-3 md:h-3.5 md:w-3.5" />}
+                  label={totals.profit >= 0 ? "Rough profit" : "Rough loss"}
+                  value={formatCurrency(Math.abs(totals.profit))}
+                  valueClass={totals.profit >= 0 ? "text-emerald-700 font-semibold" : "text-red-600 font-semibold"}
+                />
+              </div>
+            )}
+          </div>
+          {/* Buttons: full-width stacked on mobile, larger inline on md+. */}
+          <div className="flex items-center gap-2 md:ml-auto md:gap-3">
+            <Button
+              variant="outline"
+              onClick={() => router.push("/dealer/dashboard/sales")}
+              disabled={saving}
+              className="flex-1 md:h-11 md:flex-initial md:px-6 md:text-base lg:h-12 lg:px-8 lg:text-lg"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving || (attemptedSave && !canSave)}
+              className="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 md:h-11 md:flex-initial md:px-6 md:text-base lg:h-12 lg:px-8 lg:text-lg"
+            >
+              {saving ? "Saving…" : `Save ${rows.length} sale${rows.length === 1 ? "" : "s"}`}
+            </Button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <BulkSaveProgressDialog
-        open={progressOpen || saving}
-        saving={saving}
-        rows={rows}
-        savedSales={savedSales}
-        onClose={handleCloseProgress}
+function Field({ icon, label, error, children }: { icon?: React.ReactNode; label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <Label className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {icon}
+          {label}
+        </Label>
+        {error && <span className="text-xs font-medium text-red-600">{error}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function PurchaseBlock({
+  purchase,
+  derived,
+  serverErrors,
+  showErrors,
+  onChange,
+  profit,
+  revenue,
+}: {
+  purchase: BulkBroilerPurchase;
+  derived: ReturnType<typeof derivePurchase>;
+  serverErrors: string[];
+  showErrors: boolean;
+  onChange: (patch: Partial<BulkBroilerPurchase>) => void;
+  profit: number | null;
+  revenue: number;
+}) {
+  const filled = hasPurchaseData(purchase);
+  const clientErrors = showErrors ? derived.errors : [];
+  const errors = [...clientErrors, ...serverErrors];
+  // Auto-open when the server flagged something — otherwise the user can't see
+  // what to fix.
+  const [open, setOpen] = useState(filled || serverErrors.length > 0);
+  const roi = profit !== null && purchase.totalCost > 0
+    ? Math.round((profit / purchase.totalCost) * 1000) / 10
+    : null;
+  return (
+    <div className="rounded-lg border bg-gradient-to-br from-emerald-50/50 to-white">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
+      >
+        <div className="flex items-center gap-2">
+          <div className="rounded-md bg-emerald-100 p-1.5 text-emerald-700">
+            <Package className="h-3.5 w-3.5" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold leading-tight">Purchase (optional)</div>
+            <div className="text-xs text-muted-foreground">
+              {filled
+                ? `रू ${purchase.totalCost.toFixed(0)} for ${purchase.weightKg || 0} kg${purchase.broilerCount ? ` · ${purchase.broilerCount} birds` : ""}`
+                : "What you paid the farmer for these birds — unlocks rough profit"}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {profit !== null && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                profit >= 0 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700"
+              }`}
+            >
+              {profit >= 0 ? "+" : "−"} रू {Math.abs(profit).toFixed(0)}
+              {roi !== null && <span className="ml-1 font-normal opacity-80">· {roi}%</span>}
+            </span>
+          )}
+          {open ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+        </div>
+      </button>
+      {open && (
+        <div className="space-y-2 border-t bg-white/60 p-3">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <Field label="Weight (kg)">
+              <input
+                inputMode="decimal"
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-base tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+                value={purchase.weightKg || ""}
+                placeholder="0"
+                onChange={(e) => onChange({ weightKg: Number(e.target.value) || 0 })}
+              />
+            </Field>
+            <Field label="Rate (रू/kg)">
+              <input
+                inputMode="decimal"
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-base tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+                value={purchase.ratePerKg || ""}
+                placeholder="0"
+                onChange={(e) => onChange({ ratePerKg: Number(e.target.value) || 0 })}
+              />
+            </Field>
+            <Field label="Total cost (रू)">
+              <input
+                inputMode="decimal"
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-base tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+                value={purchase.totalCost || ""}
+                placeholder="0"
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  onChange({ totalCost: Number(raw) || 0, totalCostTouched: raw.trim() !== "" });
+                }}
+              />
+            </Field>
+            <Field label="Birds (optional)">
+              <input
+                inputMode="numeric"
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-base tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+                value={purchase.broilerCount ?? ""}
+                placeholder="—"
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  onChange({ broilerCount: v === "" ? null : Math.max(0, Math.round(Number(v))) });
+                }}
+              />
+            </Field>
+          </div>
+          {filled && revenue > 0 && (
+            <div className="rounded-md border bg-white px-3 py-1.5 text-xs text-muted-foreground">
+              Revenue <span className="font-medium text-foreground">रू {revenue.toFixed(0)}</span>
+              {" − "}
+              Cost <span className="font-medium text-foreground">रू {purchase.totalCost.toFixed(0)}</span>
+              {" = "}
+              <span className={`font-semibold tabular-nums ${profit !== null && profit < 0 ? "text-red-600" : "text-emerald-700"}`}>
+                रू {profit?.toFixed(0) ?? 0}
+              </span>
+            </div>
+          )}
+          {errors.length > 0 && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-800">
+              {errors.join(" · ")}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ACCOUNT_DEFAULT_SENTINEL = "__DEFAULT_CASH__";
+
+function RowActionsMenu({
+  row,
+  lineTotal,
+  disabled,
+  accounts,
+  onMarkPaidFull,
+  onSetDiscountType,
+  onSetInvoice,
+  onSetAccountId,
+}: {
+  row: BulkBroilerRow;
+  lineTotal: number;
+  disabled?: boolean;
+  accounts: Array<{ id: string; name: string; type: "CASH" | "BANK"; archivedAt: string | null }>;
+  onMarkPaidFull: () => void;
+  onSetDiscountType: (type: BulkBroilerRow["discountType"]) => void;
+  onSetInvoice: (invoiceNumber: string) => void;
+  onSetAccountId: (id: string | null) => void;
+}) {
+  const hasInvoice = row.invoiceNumber.trim() !== "";
+  // Row overrides the default (= Cash) when accountId is explicitly set.
+  const hasAccountOverride = row.accountId !== null;
+  // Only show the picker when there's actually something to pick between —
+  // a dealer with a single Cash account has nothing to route to.
+  const usableAccounts = accounts.filter((a) => a.archivedAt === null);
+  const showAccountPicker = usableAccounts.length > 1;
+  const chosenAccount = row.accountId
+    ? usableAccounts.find((a) => a.id === row.accountId)
+    : null;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          className={`relative rounded p-1 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${
+            hasInvoice || hasAccountOverride ? "text-primary" : "text-muted-foreground"
+          }`}
+          title={
+            disabled
+              ? "Pick a buyer first"
+              : hasAccountOverride
+                ? `Paid into: ${chosenAccount?.name ?? "custom account"}`
+                : hasInvoice
+                  ? `Custom invoice: ${row.invoiceNumber}`
+                  : "Row options"
+          }
+        >
+          <MoreVertical className="h-3.5 w-3.5" />
+          {hasAccountOverride && (
+            <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-primary" />
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 space-y-3 p-3 text-base">
+        <MenuSection label="Discount is">
+          <SegmentedTwo
+            value={row.discountType}
+            onChange={onSetDiscountType}
+            left={{ value: "PERCENT", label: "Percent %" }}
+            right={{ value: "FLAT", label: "Flat रू" }}
+          />
+        </MenuSection>
+
+        {showAccountPicker && (
+          <MenuSection label="Paid into">
+            <Select
+              value={row.accountId ?? ACCOUNT_DEFAULT_SENTINEL}
+              onValueChange={(v) =>
+                onSetAccountId(v === ACCOUNT_DEFAULT_SENTINEL ? null : v)
+              }
+            >
+              <SelectTrigger className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ACCOUNT_DEFAULT_SENTINEL}>
+                  <span className="text-muted-foreground">Cash (default)</span>
+                </SelectItem>
+                {usableAccounts.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name}
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      ({a.type === "BANK" ? "Bank" : "Cash"})
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Only applies when Paid &gt; 0.
+            </p>
+          </MenuSection>
+        )}
+
+        <MenuSection label="Custom invoice no.">
+          <input
+            type="text"
+            value={row.invoiceNumber}
+            onChange={(e) => onSetInvoice(e.target.value)}
+            placeholder="Leave blank to auto-generate"
+            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </MenuSection>
+
+        <button
+          type="button"
+          onClick={onMarkPaidFull}
+          disabled={lineTotal <= 0 || row.paidAmount === lineTotal}
+          className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-40"
+        >
+          Mark paid in full
+        </button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MenuSection({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SegmentedTwo<T extends string>({
+  value,
+  onChange,
+  left,
+  right,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  left: { value: T; label: string; icon?: React.ReactNode };
+  right: { value: T; label: string; icon?: React.ReactNode };
+}) {
+  const btn = (opt: { value: T; label: string; icon?: React.ReactNode }) => (
+    <button
+      type="button"
+      onClick={() => onChange(opt.value)}
+      className={`flex items-center justify-center gap-1 rounded border px-2 py-1 text-sm ${
+        value === opt.value
+          ? "border-primary bg-primary/10 text-primary"
+          : "border-input hover:bg-muted"
+      }`}
+    >
+      {opt.icon} {opt.label}
+    </button>
+  );
+  return <div className="grid grid-cols-2 gap-1">{btn(left)} {btn(right)}</div>;
+}
+
+function GridNumCell({ value, onChange, step, placeholder, onKeyDown, disabled }: {
+  value: string | number;
+  onChange: (v: string) => void;
+  step?: number;
+  placeholder?: string;
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <td className="px-2 py-1">
+      <input
+        inputMode="decimal"
+        step={step}
+        disabled={disabled}
+        className="w-full rounded border border-input bg-background px-2 py-1 text-right text-base tabular-nums focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:bg-muted/40 disabled:opacity-60"
+        value={value}
+        placeholder={disabled ? "—" : (placeholder ?? "0")}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
       />
+    </td>
+  );
+}
+
+function Stat({ icon, label, value, valueClass }: { icon?: React.ReactNode; label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="min-w-0 overflow-hidden">
+      <div className="flex items-center gap-1 text-[11px] uppercase tracking-wide text-muted-foreground md:gap-1.5 md:text-xs">
+        {icon}
+        <span className="truncate">{label}</span>
+      </div>
+      <div className={`truncate tabular-nums text-base md:text-lg ${valueClass ?? ""}`} title={value}>
+        {value}
+      </div>
     </div>
   );
 }
