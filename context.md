@@ -530,9 +530,9 @@ dashboard totals, route links, labels, and old history.
 
 ---
 
-## AI Assistant (in progress)
+## AI Assistant
 
-Full design: `ai_implemtation_plan.md`. Latest per-phase plan: `~/.claude/plans/lets-plan-for-phase-polymorphic-sedgewick.md`.
+Full design + phase history: `ai_implemtation_plan.md`.
 Envs needed in dev: `ASSISTANT_ENABLED=true`, `OPENAI_API_KEY=sk-…` (both in `apps/backend/.env`).
 
 ### Where things live
@@ -657,16 +657,3 @@ Admin UI auto-renders the per-account toggle for DEALER users via existing `/adm
 - Enable per-account: `PUT /admin/users/p360-demo-user-dealer-v2/features/AI_ASSISTANT body {"enabled":true}` as SUPER_ADMIN.
 - Debug: `POST /assistant/_debug/invoke` with `tool_name` + `args` (+ optional `as_user_id`). SUPER_ADMIN only, dev only.
 
-### What phase we're at
-
-- Phase 0 ✅ (commits `05ff95b`, `9de6017`) — access gates + empty tables + stub chat endpoint.
-- Phase 1 ✅ (commit `3d29d0a`) — tool infra + `resolve_date_range` + `get_profit_loss` + dev debug endpoint.
-- Phase 2 ✅ (commit `3d9863c`) — real chat on gpt-4o-mini, orchestrator, conversation persistence + summary, prompt layer. Verified owner + staff paths, slot-filling, language mirror (English + Romanized Nepali).
-- Phase 3 ✅ — full dealer tool bank (8 new tools): `find_customer_by_name`, `find_supplier_by_name`, `get_customer_statement`, `get_supplier_statement`, `get_pending_dues`, `get_cash_balance`, `get_sales_summary`, `get_purchase_summary`, `get_inventory_snapshot`. Five new pure services (`dealerCustomerService`, `dealerSupplierService`, `dealerSalesSummaryService`, `dealerPurchaseSummaryService`, `dealerInventoryService`) back the tools. **Zero controllers refactored** — the plan originally proposed five controller extractions, but every existing HTTP endpoint keeps its original inline code and the new services live beside them, so there is no HTTP-regression surface at all. The hard DRY rule still holds (tool handlers never touch Prisma; they go through the new services). Verified end-to-end for all tools via debug invoke + real chat. One tool-side permission helper (`canViewInventoryValues`) was tried and removed — the inventory tool always returns the value now, matching the dealer-only access model.
-- Phase 4 ✅ — dealer chat widget end-to-end. Backend added `GET /assistant/access` (always 200, never 403/404, powers silent-hide), `GET /assistant/current`, `DELETE /assistant/current`. `conversationService` moved to single-active-chat per `(userId, actorStaffId)`: DELETE wipes ALL conversations for the actor so "+ New chat" is truly fresh. `POST /chat` body is now `strict` — no `conversationId` from clients. Frontend adds `fetchers/assistantQueries.ts` (4 hooks) and `components/assistant/` (AssistantWidget / Fab / Panel / MessageList / MessageBubble / ToolCallIndicator / ChatInput), mounted once in the dealer dashboard layout. FAB sits bottom-left on mobile (avoids the existing menu FAB), bottom-right on desktop. Panel is `fixed inset-0` on mobile, floating card on desktop. react-markdown renders assistant replies. MessageBubble dispatches on `content.type` with an "Unsupported message" fallback so future backend content types (tables, action buttons, confirmations — deferred to Phase 5+) ship without breaking old builds.
-- Phase 5 next — guardrails + observability: rate limit (100 msgs/user/day), per-business monthly cost cap + admin alert, circuit breaker on OpenAI outage, retention cron (7-day soft / 30-day hard), admin conversation drill-down, token/cost dashboards.
-
-### Known gaps to polish in Phase 6 beta
-
-- No monthly-breakdown tool yet (e.g. "how did sales change month-to-month this year"). `get_sales_summary` only takes one window; LLM falls back to the aggregate number. Add `get_sales_trend({granularity: "month"|"week", from, to})` or similar when we start Phase 6 tuning.
-- Tool-call indicator says only "Thinking…" — no per-tool wording yet. Enhance after streaming updates land.

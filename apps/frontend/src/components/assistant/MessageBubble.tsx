@@ -91,10 +91,24 @@ function FeedbackRow({
   );
 }
 
+const VERIFY_MARKER_RE = /\s*\[\[VERIFY\]\]\s*$/;
+
 function Content({ message }: { message: AssistantMessage }) {
   const { content } = message;
   if (content.type === "text") {
-    return <MarkdownBody text={(content as { text: string }).text} />;
+    const raw = (content as { text: string }).text;
+    const hasVerify = VERIFY_MARKER_RE.test(raw);
+    const text = hasVerify ? raw.replace(VERIFY_MARKER_RE, "") : raw;
+    return (
+      <>
+        <MarkdownBody text={text} />
+        {hasVerify && message.role === "assistant" && (
+          <div className="mt-3 text-[9px] italic opacity-55">
+            ⓘ Verify in reports
+          </div>
+        )}
+      </>
+    );
   }
 
   // Tool-call bookkeeping is hidden by MessageList; anything else is a type

@@ -5,13 +5,13 @@ import { DealerNotFoundError } from "./dealerProfitService";
 /**
  * Dealer-side customer lookups for the AI assistant tools.
  *
- * - `searchCustomers` finds manual customers by name/phone fragment (no
- *   farmers — the dealer's product customers only).
- * - `getCustomerStatement` returns a summary + last-20 movements for one
- *   customer in an optional date window.
- * - `listPendingDues` returns customers who owe the dealer money.
+ * - `listCustomers` — unified list with optional name/phone filter and
+ *   optional owing-only filter. Replaces the earlier split between
+ *   search-by-name and pending-dues.
+ * - `getCustomerStatement` — summary + last-20 movements for one customer
+ *   in an optional date window.
  *
- * All three enforce scope via `Customer.userId === userId` plus a
+ * Both enforce scope via `Customer.userId === userId` plus a
  * `farmerId: null` filter (which identifies manual, non-farmer customers).
  */
 
@@ -22,100 +22,72 @@ export class CustomerNotFoundError extends Error {
   }
 }
 
-const SEARCH_LIMIT = 10;
-const DUES_LIMIT = 25;
+const LIST_LIMIT = 25;
 const STATEMENT_ROW_LIMIT = 20;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-// ─── search ──────────────────────────────────────────────────────────────────
+// ─── unified list (replaces search + pending-dues) ───────────────────────────
 
-export interface CustomerSearchHit {
+export interface CustomerListHit {
   id: string;
   name: string;
   phone: string | null;
   category: string | null;
-  address: string | null;
   balance: number;
 }
 
-export async function searchCustomers(
-  userId: string,
-  query: string,
-): Promise<CustomerSearchHit[]> {
-  const q = query.trim();
-  if (!q) return [];
-
-  const rows = await prisma.customer.findMany({
-    where: {
-      userId,
-      farmerId: null,
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { phone: { contains: q, mode: "insensitive" } },
-      ],
-    },
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      category: true,
-      address: true,
-      balance: true,
-    },
-    take: SEARCH_LIMIT,
-  });
-
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    phone: r.phone,
-    category: r.category,
-    address: r.address,
-    balance: round2(Number(r.balance)),
-  }));
-}
-
-// ─── pending dues (customer side) ────────────────────────────────────────────
-
-export interface PendingDuesRow {
-  id: string;
-  name: string;
-  phone: string | null;
-  balance: number;
-}
-
-export interface PendingDuesResult {
-  parties: PendingDuesRow[];
+export interface CustomerListResult {
+  parties: CustomerListHit[];
   totalCount: number;
-  /** Sum of `balance` across EVERY owing party, not just the returned top-25. */
+  /** Sum of `balance` across EVERY matching row, not just the returned top-25. */
   totalBalance: number;
   omittedCount: number;
 }
 
-export async function listCustomerPendingDues(userId: string): Promise<PendingDuesResult> {
+export async function listCustomers(
+  userId: string,
+  opts: { query?: string; onlyOwing?: boolean } = {},
+): Promise<CustomerListResult> {
   const where: Prisma.CustomerWhereInput = {
     userId,
     farmerId: null,
     archivedAt: null,
-    balance: { gt: 0 },
   };
+
+  const q = opts.query?.trim();
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { phone: { contains: q, mode: "insensitive" } },
+    ];
+  }
+  if (opts.onlyOwing) {
+    where.balance = { gt: 0 };
+  }
+
+  const orderBy: Prisma.CustomerOrderByWithRelationInput = opts.onlyOwing
+    ? { balance: "desc" }
+    : q
+    ? { name: "asc" }
+    : { updatedAt: "desc" };
 
   const [rows, totalCount, aggregate] = await Promise.all([
     prisma.customer.findMany({
       where,
-      select: { id: true, name: true, phone: true, balance: true },
-      orderBy: { balance: "desc" },
-      take: DUES_LIMIT,
+      select: { id: true, name: true, phone: true, category: true, balance: true },
+      orderBy,
+      take: LIST_LIMIT,
     }),
     prisma.customer.count({ where }),
     prisma.customer.aggregate({ where, _sum: { balance: true } }),
   ]);
 
-  const parties: PendingDuesRow[] = rows.map((r) => ({
+  const parties: CustomerListHit[] = rows.map((r) => ({
     id: r.id,
     name: r.name,
     phone: r.phone,
+    category: r.category,
     balance: round2(Number(r.balance)),
   }));
 

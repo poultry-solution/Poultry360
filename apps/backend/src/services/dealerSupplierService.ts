@@ -5,10 +5,11 @@ import { DealerNotFoundError } from "./dealerProfitService";
 /**
  * Dealer-side supplier (manual company) lookups for the AI assistant tools.
  *
- * - `searchSuppliers` — manual-company name search, excludes archived.
+ * - `listSuppliers` — unified list with optional name/phone filter and
+ *   optional owing-only filter. Replaces the earlier split between
+ *   search-by-name and pending-dues.
  * - `getSupplierStatement` — summary + last 20 merged movements (purchases +
  *   payments + adjustments) in an optional date window.
- * - `listSupplierPendingDues` — manual companies the dealer owes money to.
  */
 
 export class SupplierNotFoundError extends Error {
@@ -18,15 +19,14 @@ export class SupplierNotFoundError extends Error {
   }
 }
 
-const SEARCH_LIMIT = 10;
-const DUES_LIMIT = 25;
+const LIST_LIMIT = 25;
 const STATEMENT_ROW_LIMIT = 20;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-// ─── search ──────────────────────────────────────────────────────────────────
+// ─── unified list (replaces search + pending-dues) ───────────────────────────
 
-export interface SupplierSearchHit {
+export interface SupplierListHit {
   id: string;
   name: string;
   phone: string | null;
@@ -34,59 +34,18 @@ export interface SupplierSearchHit {
   balance: number;
 }
 
-export async function searchSuppliers(
-  userId: string,
-  query: string,
-): Promise<SupplierSearchHit[]> {
-  const q = query.trim();
-  if (!q) return [];
-
-  const dealer = await prisma.dealer.findUnique({
-    where: { ownerId: userId },
-    select: { id: true },
-  });
-  if (!dealer) throw new DealerNotFoundError();
-
-  const rows = await prisma.dealerManualCompany.findMany({
-    where: {
-      dealerId: dealer.id,
-      archivedAt: null,
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { phone: { contains: q, mode: "insensitive" } },
-      ],
-    },
-    select: { id: true, name: true, phone: true, address: true, balance: true },
-    take: SEARCH_LIMIT,
-  });
-
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    phone: r.phone,
-    address: r.address,
-    balance: round2(Number(r.balance)),
-  }));
-}
-
-// ─── pending dues (supplier side — dealer owes supplier) ─────────────────────
-
-export interface SupplierDuesRow {
-  id: string;
-  name: string;
-  phone: string | null;
-  balance: number;
-}
-
-export interface SupplierDuesResult {
-  parties: SupplierDuesRow[];
+export interface SupplierListResult {
+  parties: SupplierListHit[];
   totalCount: number;
-  /** Sum of `balance` across EVERY owing supplier, not just the returned top-25. */
+  /** Sum of `balance` across EVERY matching row, not just the returned top-25. */
   totalBalance: number;
   omittedCount: number;
 }
 
-export async function listSupplierPendingDues(userId: string): Promise<SupplierDuesResult> {
+export async function listSuppliers(
+  userId: string,
+  opts: { query?: string; onlyOwing?: boolean } = {},
+): Promise<SupplierListResult> {
   const dealer = await prisma.dealer.findUnique({
     where: { ownerId: userId },
     select: { id: true },
@@ -96,24 +55,41 @@ export async function listSupplierPendingDues(userId: string): Promise<SupplierD
   const where: Prisma.DealerManualCompanyWhereInput = {
     dealerId: dealer.id,
     archivedAt: null,
-    balance: { gt: 0 },
   };
+
+  const q = opts.query?.trim();
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { phone: { contains: q, mode: "insensitive" } },
+    ];
+  }
+  if (opts.onlyOwing) {
+    where.balance = { gt: 0 };
+  }
+
+  const orderBy: Prisma.DealerManualCompanyOrderByWithRelationInput = opts.onlyOwing
+    ? { balance: "desc" }
+    : q
+    ? { name: "asc" }
+    : { updatedAt: "desc" };
 
   const [rows, totalCount, aggregate] = await Promise.all([
     prisma.dealerManualCompany.findMany({
       where,
-      select: { id: true, name: true, phone: true, balance: true },
-      orderBy: { balance: "desc" },
-      take: DUES_LIMIT,
+      select: { id: true, name: true, phone: true, address: true, balance: true },
+      orderBy,
+      take: LIST_LIMIT,
     }),
     prisma.dealerManualCompany.count({ where }),
     prisma.dealerManualCompany.aggregate({ where, _sum: { balance: true } }),
   ]);
 
-  const parties: SupplierDuesRow[] = rows.map((r) => ({
+  const parties: SupplierListHit[] = rows.map((r) => ({
     id: r.id,
     name: r.name,
     phone: r.phone,
+    address: r.address,
     balance: round2(Number(r.balance)),
   }));
 
