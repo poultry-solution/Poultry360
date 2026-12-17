@@ -1516,7 +1516,12 @@
         "typeEQUIPMENT": "Equipment",
         "typeRAW_MATERIAL": "Raw Material",
         "typeOTHER": "Other",
-        "boughtOn": "Bought"
+        "boughtOn": "Bought",
+        "allBatches": "All batches",
+        "noEggsAllBatches": "No eggs in stock. Record daily egg production on a Layers batch page.",
+        "stockByBatch": "Stock by batch",
+        "batchClosed": "Closed",
+        "eggsCount": "{count} eggs"
       }
     },
     "dealerLedger": {

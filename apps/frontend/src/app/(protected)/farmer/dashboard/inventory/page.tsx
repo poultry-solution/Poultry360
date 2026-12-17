@@ -137,18 +137,15 @@ export default function InventoryPage() {
   const layerBatches = (batchesData?.data ?? []).filter((b: any) => b.batchType === "LAYERS");
   const hasLayerBatch = layerBatches.length > 0;
 
+  // "" = all batches (default): combined egg stock of every layer batch.
   const [selectedEggBatchId, setSelectedEggBatchId] = useState<string | "">("");
 
-  useEffect(() => {
-    if (activeTab === "eggs" && layerBatches.length === 1 && !selectedEggBatchId) {
-      setSelectedEggBatchId(layerBatches[0].id);
-    }
-  }, [activeTab, layerBatches, selectedEggBatchId]);
-
   const { data: eggData, isLoading: isEggLoading } = useGetEggInventory({
-    batchId: activeTab === "eggs" ? (selectedEggBatchId || null) : null,
-    enabled: hasLayerBatch && (activeTab !== "eggs" || !!selectedEggBatchId),
+    batchId: selectedEggBatchId || null,
+    allBatches: !selectedEggBatchId,
+    enabled: hasLayerBatch,
   });
+  const eggBatchSplit = !selectedEggBatchId ? eggData?.data?.batches ?? [] : [];
   const { data: productsData, isLoading: productsLoading } =
     useGetFarmerProducts(
       { limit: 100 },
@@ -170,7 +167,6 @@ export default function InventoryPage() {
   // Filter table data based on active tab
   const getFilteredInventory = () => {
     if (activeTab === "eggs") {
-      if (!selectedEggBatchId) return [];
       const types = eggData?.data?.types;
       if (!types || !Array.isArray(types)) return [];
       return types.map((t: { id: string; name: string; code: string; quantity: number }) => ({
@@ -222,7 +218,13 @@ export default function InventoryPage() {
         quantity: product.currentStock,
         rate: product.unitCost || product.unitPrice || 0,
       }));
-    const rows = [...purchasedRows, ...selfMadeRows];
+    // Egg stock of all layer batches together (eggs are tracked per batch).
+    const eggRows = hasLayerBatch
+      ? ((await axiosInstance.get("/egg-inventory", { params: { scope: "all" } })).data?.data?.types ?? [])
+          .filter((type: any) => Number(type.quantity || 0) > 0)
+          .map((type: any) => ({ name: `${type.name} Eggs`, itemType: "EGGS", quantity: type.quantity, unit: "pcs" }))
+      : [];
+    const rows = [...purchasedRows, ...selfMadeRows, ...eggRows];
     return {
       columns: [
         { label: "Item", value: (row: any) => row.name || "" },
@@ -793,7 +795,6 @@ export default function InventoryPage() {
           ].map((tab) => {
             const getTabCount = () => {
               if (tab.key === "eggs") {
-                if (!selectedEggBatchId) return 0;
                 return (eggData?.data?.types ?? []).reduce((s: number, t: { quantity?: number }) => s + (t.quantity ?? 0), 0);
               }
               if (tab.key === "self-made") {
@@ -864,7 +865,7 @@ export default function InventoryPage() {
             </span>
             <span className="text-sm font-normal text-muted-foreground">
               {activeTab === "eggs"
-                ? selectedEggBatchId && filteredInventory.length > 0
+                ? filteredInventory.length > 0
                   ? t("farmer.inventory.ui.countEggTypes", {
                       types: filteredInventory.length,
                       eggs: filteredInventory
@@ -892,7 +893,7 @@ export default function InventoryPage() {
               onChange={(e) => setSelectedEggBatchId(e.target.value)}
               className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm font-normal sm:w-64 sm:flex-none"
             >
-              <option value="">{t("farmer.inventory.ui.selectBatch")}</option>
+              <option value="">{t("farmer.inventory.ui.allBatches")}</option>
               {layerBatches.map((batch: any) => (
                 <option key={batch.id} value={batch.id}>
                   {batch.batchNumber ?? batch.id}
@@ -935,11 +936,11 @@ export default function InventoryPage() {
               <p>{t("farmer.inventory.empty", { category: activeTab })}</p>
               {activeTab === "eggs" ? (
                 <p className="text-sm mt-2">
-                  {selectedEggBatchId
-                    ? (isEggLoading
-                      ? t("farmer.inventory.ui.loading")
-                      : t("farmer.inventory.ui.noEggsForBatch"))
-                    : t("farmer.inventory.ui.selectBatchHint")}
+                  {isEggLoading
+                    ? t("farmer.inventory.ui.loading")
+                    : selectedEggBatchId
+                      ? t("farmer.inventory.ui.noEggsForBatch")
+                      : t("farmer.inventory.ui.noEggsAllBatches")}
                 </p>
               ) : (
                 <p className="text-sm mt-2">
@@ -957,6 +958,42 @@ export default function InventoryPage() {
                 columns={getInventoryColumns(activeTab)}
                 emptyMessage={t("farmer.inventory.empty", { category: activeTab })}
               />
+              {activeTab === "eggs" && eggBatchSplit.length > 0 && (
+                <div className="border-t px-3 py-3 md:px-6">
+                  <p className="mb-2 text-sm font-medium">{t("farmer.inventory.ui.stockByBatch")}</p>
+                  <div className="divide-y rounded-md border">
+                    {eggBatchSplit.map((b) => (
+                      <button
+                        key={b.batchId}
+                        type="button"
+                        onClick={() => setSelectedEggBatchId(b.batchId)}
+                        className="flex w-full flex-col gap-1 px-3 py-2 text-left hover:bg-muted/50"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0 truncate text-sm font-medium">
+                            {b.batchNumber}
+                            {b.farmName ? <span className="font-normal text-muted-foreground"> ({b.farmName})</span> : null}
+                            {b.status !== "ACTIVE" && (
+                              <Badge variant="secondary" className="ml-2 text-[10px]">
+                                {t("farmer.inventory.ui.batchClosed")}
+                              </Badge>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-sm font-semibold">
+                            {t("farmer.inventory.ui.eggsCount", { count: b.total.toLocaleString("en-IN") })}
+                          </span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {(eggData?.data?.types ?? [])
+                            .filter((type) => (b.quantities[type.id] ?? 0) > 0)
+                            .map((type) => `${type.name} ${b.quantities[type.id].toLocaleString("en-IN")}`)
+                            .join(" · ")}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {activeTab !== "eggs" &&
                 filteredInventory.some((item: any) => Number(item.quantity ?? 0) > 0 && item.origin !== "SELF_MADE") && (
                   <p className="px-4 py-2 text-xs text-muted-foreground">{t("farmer.inventory.ui.deleteHint")}</p>

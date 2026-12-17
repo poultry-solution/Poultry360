@@ -19,8 +19,11 @@ export const saleQueryKeys = {
     [...saleQueryKeys.batchSales(batchId), "page", params] as const,
   categories: (type?: CategoryType) =>
     [...saleQueryKeys.all, "categories", type] as const,
+  eggInventoryRoot: () => [...saleQueryKeys.all, "egg-inventory"] as const,
   eggInventory: (batchId?: string | null) =>
     [...saleQueryKeys.all, "egg-inventory", batchId ?? "user"] as const,
+  eggInventoryAllBatches: () =>
+    [...saleQueryKeys.all, "egg-inventory", "all-batches"] as const,
   customers: () => ["customers", "sales"] as const,
   customerList: (params: any) => [...saleQueryKeys.customers(), "list", params] as const,
 };
@@ -34,21 +37,37 @@ export interface EggInventoryType {
   code: string;
   quantity: number;
 }
+export interface EggInventoryBatchSplit {
+  batchId: string;
+  batchNumber: string;
+  farmName: string | null;
+  status: string;
+  quantities: Record<string, number>;
+  total: number;
+}
+
 export interface EggInventoryData {
   quantities: Record<string, number>;
   types: EggInventoryType[];
+  /** Only with allBatches: per-batch split, batches that hold eggs. */
+  batches?: EggInventoryBatchSplit[];
 }
 
-// Get egg inventory: pass batchId to get that batch's stock; omit for user-level inventory
+// Get egg inventory: pass batchId to get that batch's stock; allBatches for the
+// combined stock of every batch; omit both for user-level inventory (zeros).
 export const useGetEggInventory = (options?: {
   batchId?: string | null;
+  allBatches?: boolean;
   enabled?: boolean;
 }) => {
   const batchId = options?.batchId;
+  const allBatches = !batchId && !!options?.allBatches;
   return useQuery<{ success: boolean; data: EggInventoryData }>({
-    queryKey: saleQueryKeys.eggInventory(batchId ?? undefined),
+    queryKey: allBatches
+      ? saleQueryKeys.eggInventoryAllBatches()
+      : saleQueryKeys.eggInventory(batchId ?? undefined),
     queryFn: async () => {
-      const params = batchId ? { batchId } : {};
+      const params = batchId ? { batchId } : allBatches ? { scope: "all" } : {};
       const response = await axiosInstance.get("/egg-inventory", { params });
       return response.data;
     },
@@ -188,6 +207,8 @@ export const useCreateSale = () => {
       // Invalidate and refetch sales lists
       queryClient.invalidateQueries({ queryKey: saleQueryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: saleQueryKeys.customers() });
+      // Egg sales take stock out of a batch: refresh batch and combined egg stock.
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
 
 
       // If batchId is provided, invalidate batch sales
@@ -239,6 +260,8 @@ export const useDeleteSale = () => {
       // Invalidate sales lists
       queryClient.invalidateQueries({ queryKey: saleQueryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: saleQueryKeys.customers() });
+      // Egg sales take stock out of a batch: refresh batch and combined egg stock.
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
 
 
       // Invalidate batch sales (we don't know which batch, so invalidate all)

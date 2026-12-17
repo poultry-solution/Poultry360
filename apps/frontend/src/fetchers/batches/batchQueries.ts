@@ -472,7 +472,7 @@ export const useCreateEggProduction = (batchId: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: batchKeys.eggProduction(batchId) });
       queryClient.invalidateQueries({ queryKey: batchKeys.detail(batchId) });
-      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventory(batchId) });
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
     },
   });
 };
@@ -487,7 +487,7 @@ export const useUpdateEggProduction = (batchId: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: batchKeys.eggProduction(batchId) });
       queryClient.invalidateQueries({ queryKey: batchKeys.detail(batchId) });
-      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventory(batchId) });
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
     },
   });
 };
@@ -502,7 +502,7 @@ export const useDeleteEggProduction = (batchId: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: batchKeys.eggProduction(batchId) });
       queryClient.invalidateQueries({ queryKey: batchKeys.detail(batchId) });
-      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventory(batchId) });
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
     },
   });
 };

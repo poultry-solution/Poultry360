@@ -1515,7 +1515,12 @@
         "typeEQUIPMENT": "उपकरण",
         "typeRAW_MATERIAL": "कच्चा पदार्थ",
         "typeOTHER": "अन्य",
-        "boughtOn": "किनेको मिति"
+        "boughtOn": "किनेको मिति",
+        "allBatches": "सबै ब्याच",
+        "noEggsAllBatches": "अण्डा स्टक छैन। लेयर्स ब्याच पेजमा दैनिक अण्डा उत्पादन लेख्नुहोस्।",
+        "stockByBatch": "ब्याच अनुसार स्टक",
+        "batchClosed": "बन्द",
+        "eggsCount": "{count} अण्डा"
       }
     },
     "dealerLedger": {

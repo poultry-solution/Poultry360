@@ -28,7 +28,7 @@ export const useCreateEggType = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: eggTypeKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventory() });
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
     },
   });
 };
@@ -42,7 +42,7 @@ export const useUpdateEggType = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: eggTypeKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventory() });
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
     },
   });
 };
@@ -56,7 +56,7 @@ export const useDeleteEggType = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: eggTypeKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventory() });
+      queryClient.invalidateQueries({ queryKey: saleQueryKeys.eggInventoryRoot() });
     },
   });
 };
