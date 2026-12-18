@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { DataTable, Column } from "@/common/components/ui/data-table";
@@ -52,9 +53,11 @@ import {
   useGetDealerAccount,
 } from "@/fetchers/company/companyDealerAccountQueries";
 import { useGetCompanyDealers } from "@/fetchers/company/companyDealerQueries";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function CompanyPaymentsPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [dealerFilter, setDealerFilter] = useState<string>("ALL");
@@ -121,6 +124,7 @@ export default function CompanyPaymentsPage() {
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     if (!paymentData.dealerId) {
       toast.error("Please select a dealer");
@@ -178,11 +182,11 @@ export default function CompanyPaymentsPage() {
             <Clock className="mr-2 h-4 w-4" />
             <span className="hidden sm:inline">History</span>
           </Button>
-          <Button onClick={() => setIsRecordPaymentOpen(true)}>
+          <WriteButton onClick={() => setIsRecordPaymentOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
             <span className="hidden sm:inline">Record Payment</span>
             <span className="sm:hidden">Record</span>
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -527,9 +531,9 @@ export default function CompanyPaymentsPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={recordPaymentMutation.isPending}>
+              <WriteButton type="submit" disabled={recordPaymentMutation.isPending}>
                 {recordPaymentMutation.isPending ? "Recording..." : "Record Payment"}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>

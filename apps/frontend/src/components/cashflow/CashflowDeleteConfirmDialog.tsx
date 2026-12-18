@@ -14,6 +14,7 @@ import {
 } from "@/common/components/ui/dialog";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
+import { useIsViewOnly } from "@/common/store/store";
 
 interface CashflowDeleteConfirmDialogProps {
   open: boolean;
@@ -36,6 +37,7 @@ export function CashflowDeleteConfirmDialog({
   onConfirm,
 }: CashflowDeleteConfirmDialogProps) {
   const [password, setPassword] = useState("");
+  const isViewOnly = useIsViewOnly();
 
   useEffect(() => {
     if (!open) setPassword("");
@@ -43,6 +45,7 @@ export function CashflowDeleteConfirmDialog({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (isViewOnly) return;
     if (!password || submitting) return;
     await onConfirm(password);
   }

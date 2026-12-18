@@ -21,6 +21,7 @@ import {
     CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import { Badge } from "@/common/components/ui/badge";
@@ -44,9 +45,11 @@ import { toast } from "sonner";
 import { useGetCompanyDealers } from "@/fetchers/company/companyDealerQueries";
 import Image from "next/image";
 import { DateDisplay } from "@/common/components/ui/date-display";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function AllPaymentsPage() {
     const router = useRouter();
+    const isViewOnly = useIsViewOnly();
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [selectedDealerId, setSelectedDealerId] = useState<string>("ALL");
@@ -58,6 +61,7 @@ export default function AllPaymentsPage() {
 
     const handleDeletePayment = async (password: string) => {
         if (!paymentToDelete) return;
+        if (isViewOnly) return;
         try {
             await deletePaymentMutation.mutateAsync({
                 dealerId: paymentToDelete.dealerId,
@@ -257,7 +261,7 @@ export default function AllPaymentsPage() {
                                 align: "center",
                                 width: "60px",
                                 render: (_val, row) => (
-                                    <Button
+                                    <WriteButton
                                         variant="ghost"
                                         size="sm"
                                         className="text-red-600 hover:text-red-700"
@@ -272,7 +276,7 @@ export default function AllPaymentsPage() {
                                         }
                                     >
                                         <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                    </WriteButton>
                                 ),
                             },
                         ] as Column[]}

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plus, ArrowLeft, DollarSign, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/common/components/ui/tabs";
 import {
   Dialog,
@@ -36,6 +37,7 @@ import {
   ACCOUNT_FEATURE_KEYS,
   useAccountFeature,
 } from "@/fetchers/accountFeatureQueries";
+import { useIsViewOnly } from "@/common/store/store";
 
 const formatCurrency = (n: number | string) =>
   `रू ${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
@@ -88,7 +90,9 @@ const paymentColumns: Column<PaymentRow>[] = [
 
 export default function SupplierLedgerPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params.id as string;
+  const isViewOnly = useIsViewOnly();
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [payAccountId, setPayAccountId] = useState("");
@@ -198,7 +202,7 @@ export default function SupplierLedgerPage() {
       label: "",
       align: "center",
       render: (_, row) => (
-        <Button
+        <WriteButton
           variant="ghost"
           size="sm"
           className="text-red-600 hover:text-red-700"
@@ -206,7 +210,7 @@ export default function SupplierLedgerPage() {
           onClick={() => setDeletePurchaseId(row.id)}
         >
           <Trash2 className="h-4 w-4" />
-        </Button>
+        </WriteButton>
       ),
     },
   ];
@@ -240,6 +244,7 @@ export default function SupplierLedgerPage() {
   };
 
   const handlePay = async () => {
+    if (isViewOnly) return;
     const amt = Number(payAmount);
     if (!(amt > 0)) {
       toast.error("Enter a valid amount");
@@ -265,6 +270,7 @@ export default function SupplierLedgerPage() {
 
   const handleDeletePayment = async (password: string) => {
     if (!paymentToDelete) return;
+    if (isViewOnly) return;
     try {
       await deletePaymentMutation.mutateAsync({ paymentId: paymentToDelete.id, password });
       toast.success("Payment deleted");
@@ -281,7 +287,7 @@ export default function SupplierLedgerPage() {
       label: "",
       align: "center",
       render: (_, row) => (
-        <Button
+        <WriteButton
           variant="ghost"
           size="sm"
           className="text-red-600 hover:text-red-700"
@@ -289,7 +295,7 @@ export default function SupplierLedgerPage() {
           onClick={() => setPaymentToDelete(row)}
         >
           <Trash2 className="h-4 w-4" />
-        </Button>
+        </WriteButton>
       ),
     },
   ];
@@ -323,16 +329,17 @@ export default function SupplierLedgerPage() {
           </h1>
           <div className="flex flex-wrap gap-2">
             {supplier ? <BusinessDownloadDialog title={`${supplier.name} statement`} fileName={`${supplier.name}-statement`} getData={downloadStatement} /> : null}
-            <Button variant="outline" size="sm" onClick={() => setPayOpen(true)}>
+            <WriteButton variant="outline" size="sm" onClick={() => setPayOpen(true)}>
               <DollarSign className="h-4 w-4 mr-1" />
               Pay
-            </Button>
-            <Button asChild className="bg-primary">
-              <Link href={`/company/dashboard/purchases/new?supplierId=${id}`}>
-                <Plus className="h-4 w-4 mr-1" />
-                Add Entry
-              </Link>
-            </Button>
+            </WriteButton>
+            <WriteButton
+              className="bg-primary"
+              onClick={() => router.push(`/company/dashboard/purchases/new?supplierId=${id}`)}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Add Entry
+            </WriteButton>
           </div>
         </div>
         <p className="text-sm text-gray-700">
@@ -430,9 +437,9 @@ export default function SupplierLedgerPage() {
             <Button variant="outline" onClick={() => setPayOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handlePay} disabled={recordPaymentMutation.isPending}>
+            <WriteButton onClick={handlePay} disabled={recordPaymentMutation.isPending}>
               {recordPaymentMutation.isPending ? "Saving..." : "Record Payment"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

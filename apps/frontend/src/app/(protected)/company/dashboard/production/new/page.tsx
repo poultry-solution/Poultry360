@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Label } from "@/common/components/ui/label";
 import { Input } from "@/common/components/ui/input";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -24,6 +25,7 @@ import {
 import { useGetCompanyProducts, type CompanyProduct } from "@/fetchers/company/companyProductQueries";
 import { useCreateProductionRun } from "@/fetchers/company/companyProductionQueries";
 import { toast } from "sonner";
+import { useIsViewOnly } from "@/common/store/store";
 
 const formatCurrency = (n: number | string) =>
   `रू ${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
@@ -37,6 +39,7 @@ type OutputLine = { productId: string; quantity: number; label: string; unit: st
 
 export default function NewProductionPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [materialSearch, setMaterialSearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const { data: aggregatedData } = useGetCompanyPurchasesAggregated({ search: materialSearch || undefined, limit: 50 });
@@ -119,6 +122,7 @@ export default function NewProductionPage() {
   };
 
   const handleSubmit = async () => {
+    if (isViewOnly) return;
     if (validInputs.length === 0) {
       toast.error("Add at least one item (from purchases list) with quantity");
       return;
@@ -359,7 +363,7 @@ export default function NewProductionPage() {
           </div>
 
           <div className="flex gap-2 pt-2">
-            <Button
+            <WriteButton
               onClick={handleSubmit}
               disabled={
                 createMutation.isPending ||
@@ -368,7 +372,7 @@ export default function NewProductionPage() {
               }
             >
               {createMutation.isPending ? "Saving..." : "Record production"}
-            </Button>
+            </WriteButton>
             <Button variant="outline" asChild>
               <Link href="/company/dashboard/production">Cancel</Link>
             </Button>

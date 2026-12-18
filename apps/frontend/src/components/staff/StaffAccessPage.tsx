@@ -76,6 +76,7 @@ const STAFF_ACCESS_MODULES: Record<StaffModule, {
     staffDescription: "Use Staff management to track payroll and salary records.",
     defaultPermissions: ["COMPANY_MANAGE_OPERATIONS"],
     permissionDescription: "Company operations access is included with every staff login. Choose any additional areas this staff member needs.",
+    supportsViewOnly: true,
     permissions: [
       { permission: "COMPANY_VIEW_FINANCIAL_SUMMARIES", label: "Financial summaries", description: "Private aggregate dashboard and ledger totals" },
       { permission: "COMPANY_VIEW_CASH_HISTORY", label: "Cash & Bank", description: "See cash and bank balances and all entries" },

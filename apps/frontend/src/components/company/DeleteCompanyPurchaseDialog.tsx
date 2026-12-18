@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/common/components/ui/dialog";
+import { useIsViewOnly } from "@/common/store/store";
 import { useDeleteCompanyPurchase } from "@/fetchers/company/companyPurchaseQueries";
 
 /**
@@ -30,6 +32,7 @@ export function DeleteCompanyPurchaseDialog({
 }) {
   const [password, setPassword] = useState("");
   const mutation = useDeleteCompanyPurchase();
+  const isViewOnly = useIsViewOnly();
 
   useEffect(() => {
     if (!purchaseId) setPassword("");
@@ -37,6 +40,7 @@ export function DeleteCompanyPurchaseDialog({
 
   const handleDelete = () => {
     if (!purchaseId) return;
+    if (isViewOnly) return;
     // Guard against double-click: see note in DeleteCompanySaleDialog.
     if (mutation.isPending) return;
     mutation.mutate(
@@ -93,14 +97,14 @@ export function DeleteCompanyPurchaseDialog({
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               variant="destructive"
               size="sm"
               disabled={!password || mutation.isPending}
               onClick={handleDelete}
             >
               {mutation.isPending ? "Deleting..." : "Delete Purchase"}
-            </Button>
+            </WriteButton>
           </div>
         </div>
       </DialogContent>

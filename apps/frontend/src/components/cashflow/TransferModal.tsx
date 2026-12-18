@@ -16,6 +16,7 @@ import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
 import { AccountPicker } from "@/components/cashflow/AccountPicker";
 import type { CashAccount } from "@/fetchers/farmer/farmerCashflowQueries";
 import { toNepalDayAd, convertADtoBS } from "@/common/lib/nepali-date";
+import { useIsViewOnly } from "@/common/store/store";
 import { toast } from "sonner";
 
 function todayBs(): string {
@@ -43,6 +44,7 @@ export function TransferModal({
   submitting,
   onSubmit,
 }: TransferModalProps) {
+  const isViewOnly = useIsViewOnly();
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [amountStr, setAmountStr] = useState("");
@@ -59,6 +61,7 @@ export function TransferModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     const amount = Number(amountStr);
     if (!fromId || !toId) return toast.error("Choose both accounts");
     if (fromId === toId)

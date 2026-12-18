@@ -26,6 +26,7 @@ import type {
   CashCategory,
 } from "@/fetchers/farmer/farmerCashflowQueries";
 import { toNepalDayAd, convertADtoBS } from "@/common/lib/nepali-date";
+import { useIsViewOnly } from "@/common/store/store";
 import { toast } from "sonner";
 
 type Direction = "IN" | "OUT";
@@ -74,6 +75,7 @@ export function ManualMovementModal({
   submitting,
   onSubmit,
 }: ManualMovementModalProps) {
+  const isViewOnly = useIsViewOnly();
   const defaultCategory = CATEGORY_OPTIONS[direction][0].value;
   const [accountId, setAccountId] = useState(defaultAccountId ?? "");
   const [category, setCategory] = useState<CashCategory>(defaultCategory);
@@ -100,6 +102,7 @@ export function ManualMovementModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     const amount = Number(amountStr);
     if (!accountId) return toast.error("Choose an account");
     if (!Number.isFinite(amount) || amount <= 0)

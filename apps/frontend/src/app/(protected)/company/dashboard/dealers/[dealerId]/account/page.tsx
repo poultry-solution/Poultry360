@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Badge } from "@/common/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/common/components/ui/tabs";
 import {
@@ -51,11 +52,13 @@ import { CashflowDeleteConfirmDialog } from "@/components/cashflow/CashflowDelet
 import { formatPaymentMethod } from "@/common/lib/paymentMethod";
 import axiosInstance from "@/common/lib/axios";
 import { BusinessDownloadDialog, fetchAllPages } from "@/components/downloads/BusinessDownloadDialog";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function DealerAccountPage() {
   const params = useParams();
   const router = useRouter();
   const dealerId = params.dealerId as string;
+  const isViewOnly = useIsViewOnly();
 
   const [activeTab, setActiveTab] = useState("sales");
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -83,6 +86,7 @@ export default function DealerAccountPage() {
 
   const handleDeletePayment = async (password: string) => {
     if (!paymentToDelete) return;
+    if (isViewOnly) return;
     try {
       await deletePaymentMutation.mutateAsync({ dealerId, paymentId: paymentToDelete.id, password });
       toast.success("Payment deleted");
@@ -94,6 +98,7 @@ export default function DealerAccountPage() {
   const setBalanceLimitMutation = useSetDealerBalanceLimit();
 
   const handleUpdateBalanceLimit = async () => {
+    if (isViewOnly) return;
     try {
       await setBalanceLimitMutation.mutateAsync({
         dealerId,
@@ -108,6 +113,7 @@ export default function DealerAccountPage() {
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     if (paymentData.amount <= 0) {
       toast.error("Amount must be greater than 0");
@@ -205,10 +211,10 @@ export default function DealerAccountPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {account ? <BusinessDownloadDialog title={`${account.dealer.name} statement`} fileName={`${account.dealer.name}-statement`} getData={downloadStatement} /> : null}
-          <Button onClick={() => setIsPaymentDialogOpen(true)}>
+          <WriteButton onClick={() => setIsPaymentDialogOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
             Record Payment
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -323,12 +329,12 @@ export default function DealerAccountPage() {
                 />
               </div>
               <div className="flex gap-2">
-                <Button
+                <WriteButton
                   onClick={handleUpdateBalanceLimit}
                   disabled={setBalanceLimitMutation.isPending}
                 >
                   {setBalanceLimitMutation.isPending ? "Saving..." : "Save"}
-                </Button>
+                </WriteButton>
                 <Button variant="outline" onClick={() => setIsEditingLimit(false)}>
                   Cancel
                 </Button>
@@ -349,7 +355,7 @@ export default function DealerAccountPage() {
                   </p>
                 )}
               </div>
-              <Button
+              <WriteButton
                 onClick={() => {
                   setNewBalanceLimit(
                     account?.balanceLimit?.toString() ?? ""
@@ -358,7 +364,7 @@ export default function DealerAccountPage() {
                 }}
               >
                 Edit Limit
-              </Button>
+              </WriteButton>
             </div>
           )}
         </CardContent>
@@ -543,7 +549,7 @@ export default function DealerAccountPage() {
                         <p className="text-xs text-gray-700">
                           Balance: {formatCurrency(payment.balanceAfter)}
                         </p>
-                        <Button
+                        <WriteButton
                           type="button"
                           variant="ghost"
                           size="sm"
@@ -552,7 +558,7 @@ export default function DealerAccountPage() {
                         >
                           <Trash2 className="mr-1 h-3.5 w-3.5" />
                           Delete
-                        </Button>
+                        </WriteButton>
                       </div>
                     </div>
                   ))}
@@ -711,11 +717,11 @@ export default function DealerAccountPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={recordPaymentMutation.isPending}>
+              <WriteButton type="submit" disabled={recordPaymentMutation.isPending}>
                 {recordPaymentMutation.isPending
                   ? "Recording..."
                   : "Record Payment"}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>

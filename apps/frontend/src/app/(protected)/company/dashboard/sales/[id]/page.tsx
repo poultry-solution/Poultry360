@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import { Badge } from "@/common/components/ui/badge";
 import { useGetCompanySaleById } from "@/fetchers/company/companySaleQueries";
@@ -91,14 +92,14 @@ export default function CompanySaleDetailPage() {
               View Dealer Account
             </Button>
           )}
-          <Button
+          <WriteButton
             variant="outline"
             className="text-destructive hover:text-destructive"
             onClick={() => setDeleteOpen(true)}
           >
             <Trash2 className="mr-2 h-4 w-4" />
             Delete Sale
-          </Button>
+          </WriteButton>
         </div>
       </div>
 

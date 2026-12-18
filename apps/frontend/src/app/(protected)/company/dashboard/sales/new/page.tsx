@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Textarea } from "@/common/components/ui/textarea";
@@ -42,6 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/common/components/ui/dialog";
+import { useIsViewOnly } from "@/common/store/store";
 
 interface SaleItem {
   productId: string;
@@ -51,6 +53,7 @@ interface SaleItem {
 
 export default function NewCompanySalePage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
 
   // Form state
   const [dealerId, setDealerId] = useState("");
@@ -123,6 +126,7 @@ export default function NewCompanySalePage() {
   };
 
   const handleSubmit = async () => {
+    if (isViewOnly) return;
     if (!dealerId || items.length === 0) {
       toast.error("Please select dealer and add items");
       return;
@@ -501,13 +505,13 @@ export default function NewCompanySalePage() {
                 )}
 
                 <div className="pt-4 space-y-2">
-                  <Button
+                  <WriteButton
                     onClick={handleSubmit}
                     disabled={isSubmitting || !dealerId || items.length === 0}
                     className="w-full"
                   >
                     {isSubmitting ? "Creating Sale..." : "Create Sale"}
-                  </Button>
+                  </WriteButton>
                   <Button
                     variant="outline"
                     onClick={() => router.back()}
@@ -631,7 +635,7 @@ export default function NewCompanySalePage() {
             <Button variant="outline" onClick={() => setShowOverrideDialog(false)}>
               Cancel
             </Button>
-            <Button
+            <WriteButton
               onClick={() => {
                 setOverrideConfirmed(true);
                 setShowOverrideDialog(false);
@@ -640,7 +644,7 @@ export default function NewCompanySalePage() {
               className="bg-amber-600 hover:bg-amber-700"
             >
               Override & Proceed
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

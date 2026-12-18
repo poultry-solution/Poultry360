@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import {
@@ -52,6 +53,7 @@ import {
 import { DateInput } from "@/common/components/ui/date-input";
 import { CompanyCashAccountField } from "@/components/company/CompanyCashAccountField";
 import { getNepalTodayAd } from "@/common/lib/nepali-date";
+import { useIsViewOnly } from "@/common/store/store";
 
 interface Dealer {
   id: string;
@@ -66,6 +68,7 @@ interface Dealer {
 
 export default function CompanyDealersPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [search, setSearch] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingDealer, setEditingDealer] = useState<Dealer | null>(null);
@@ -152,6 +155,7 @@ export default function CompanyDealersPage() {
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     if (!paymentData.dealerId) {
       toast.error("Please select a dealer");
@@ -221,6 +225,7 @@ export default function CompanyDealersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     if (!formData.name || !formData.contact) {
       toast.error("Name and contact are required");
@@ -240,6 +245,7 @@ export default function CompanyDealersPage() {
 
   const executeConfirmationAction = async () => {
     if (!confirmationAction) return;
+    if (isViewOnly) return;
 
     try {
       deleteMutation.mutate(confirmationAction.id);
@@ -282,10 +288,10 @@ export default function CompanyDealersPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={() => handleOpenDialog()} className="bg-primary">
+          <WriteButton onClick={() => handleOpenDialog()} className="bg-primary">
             <Plus className="mr-2 h-4 w-4" />
             Add Dealer
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -314,10 +320,10 @@ export default function CompanyDealersPage() {
                 Manage manual dealer accounts and payments
               </CardDescription>
             </div>
-            <Button onClick={() => setIsPaymentDialogOpen(true)} variant="secondary" size="sm">
+            <WriteButton onClick={() => setIsPaymentDialogOpen(true)} variant="secondary" size="sm">
               <DollarSign className="mr-2 h-4 w-4" />
               Add Payment
-            </Button>
+            </WriteButton>
           </div>
         </CardHeader>
         <CardContent>
@@ -379,17 +385,17 @@ export default function CompanyDealersPage() {
                         >
                           View Account
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleOpenDialog(dealer)}>
+                        <WriteButton variant="ghost" size="sm" onClick={() => handleOpenDialog(dealer)}>
                           <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
+                        </WriteButton>
+                        <WriteButton
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDelete(dealer.dealerId, dealer.name)}
                           disabled={deleteMutation.isPending}
                         >
                           <Trash2 className="h-4 w-4 text-red-600" />
-                        </Button>
+                        </WriteButton>
                       </div>
                     )
                   }
@@ -462,7 +468,7 @@ export default function CompanyDealersPage() {
               >
                 Cancel
               </Button>
-              <Button
+              <WriteButton
                 type="submit"
                 disabled={createMutation.isPending || updateMutation.isPending}
               >
@@ -471,7 +477,7 @@ export default function CompanyDealersPage() {
                   : editingDealer
                     ? "Update Dealer"
                     : "Add Dealer"}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -618,11 +624,11 @@ export default function CompanyDealersPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={recordPaymentMutation.isPending}>
+              <WriteButton type="submit" disabled={recordPaymentMutation.isPending}>
                 {recordPaymentMutation.isPending
                   ? "Recording..."
                   : "Record Payment"}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>

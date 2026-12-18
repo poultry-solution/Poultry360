@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Label } from "@/common/components/ui/label";
 import { Input } from "@/common/components/ui/input";
 import {
@@ -42,6 +43,7 @@ import {
   ACCOUNT_FEATURE_KEYS,
   useAccountFeature,
 } from "@/fetchers/accountFeatureQueries";
+import { useIsViewOnly } from "@/common/store/store";
 
 interface PurchaseLine {
   rawMaterialId: string;
@@ -56,6 +58,7 @@ const formatCurrency = (n: number) =>
 
 export default function NewPurchasePage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const searchParams = useSearchParams();
   const preselectedSupplierId = searchParams.get("supplierId") ?? "";
 
@@ -141,6 +144,7 @@ export default function NewPurchasePage() {
   );
 
   const handleAddRawMaterial = async () => {
+    if (isViewOnly) return;
     if (!newRawMaterialName.trim()) {
       toast.error("Name is required");
       return;
@@ -165,6 +169,7 @@ export default function NewPurchasePage() {
   };
 
   const handleSubmit = async () => {
+    if (isViewOnly) return;
     if (isBillUploading) {
       toast.error("Please wait for the bill image to finish uploading");
       return;
@@ -269,10 +274,10 @@ export default function NewPurchasePage() {
           <div className="flex items-center justify-between">
             <Label>Raw materials</Label>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setAddRawMaterialOpen(true)}>
+              <WriteButton type="button" variant="outline" size="sm" onClick={() => setAddRawMaterialOpen(true)}>
                 <Plus className="h-4 w-4 mr-1" />
                 Add raw material
-              </Button>
+              </WriteButton>
               <Button type="button" variant="outline" size="sm" onClick={addLine}>
                 <Plus className="h-4 w-4 mr-1" />
                 Add line
@@ -381,7 +386,7 @@ export default function NewPurchasePage() {
 
           <div className="flex items-center justify-between border-t pt-4">
             <span className="font-medium">Total: {formatCurrency(totalAmount)}</span>
-            <Button
+            <WriteButton
               onClick={handleSubmit}
               disabled={
                 !supplierId ||
@@ -395,7 +400,7 @@ export default function NewPurchasePage() {
                 : createMutation.isPending
                   ? "Saving..."
                   : "Save purchase"}
-            </Button>
+            </WriteButton>
           </div>
         </CardContent>
       </Card>
@@ -432,9 +437,9 @@ export default function NewPurchasePage() {
             <Button variant="outline" onClick={() => setAddRawMaterialOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddRawMaterial} disabled={createRawMaterialMutation.isPending}>
+            <WriteButton onClick={handleAddRawMaterial} disabled={createRawMaterialMutation.isPending}>
               {createRawMaterialMutation.isPending ? "Adding..." : "Add"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

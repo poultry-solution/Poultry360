@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, RotateCw } from "lucide-react";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import {
   Dialog,
@@ -27,11 +28,14 @@ import {
   ACCOUNT_FEATURE_KEYS,
   useAccountFeature,
 } from "@/fetchers/accountFeatureQueries";
+import { useIsViewOnly } from "@/common/store/store";
 
 const formatCurrency = (n: number | string) =>
   `रू ${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 
 export default function CompanyPurchasesPage() {
+  const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const { data, isLoading } = useGetCompanyPurchasesAggregated();
   const createMutation = useCreateCompanyPurchase();
   const rows: AggregatedPurchaseRow[] = data?.data ?? [];
@@ -62,6 +66,7 @@ export default function CompanyPurchasesPage() {
 
   const handleReorder = async () => {
     if (!reorderRow) return;
+    if (isViewOnly) return;
     if (isReorderBillUploading) {
       toast.error("Please wait for the bill image to finish uploading");
       return;
@@ -121,10 +126,10 @@ export default function CompanyPurchasesPage() {
       label: "Actions",
       width: "100px",
       render: (_, row) => (
-        <Button variant="outline" size="sm" onClick={() => openReorder(row)} title="Reorder">
+        <WriteButton variant="outline" size="sm" onClick={() => openReorder(row)} title="Reorder">
           <RotateCw className="h-4 w-4 mr-1" />
           Reorder
-        </Button>
+        </WriteButton>
       ),
     },
   ];
@@ -138,12 +143,10 @@ export default function CompanyPurchasesPage() {
             Purchase inventory by item, supplier and rate. Use &quot;Add purchase&quot; to record new entries.
           </p>
         </div>
-        <Button asChild className="bg-primary">
-          <Link href="/company/dashboard/purchases/new">
-            <Plus className="mr-2 h-4 w-4" />
-            Add purchase
-          </Link>
-        </Button>
+        <WriteButton className="bg-primary" onClick={() => router.push("/company/dashboard/purchases/new")}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add purchase
+        </WriteButton>
       </div>
 
       <Card>
@@ -217,7 +220,7 @@ export default function CompanyPurchasesPage() {
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               onClick={handleReorder}
               disabled={createMutation.isPending || isReorderBillUploading}
             >
@@ -226,7 +229,7 @@ export default function CompanyPurchasesPage() {
                 : createMutation.isPending
                   ? "Saving..."
                   : "Reorder"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

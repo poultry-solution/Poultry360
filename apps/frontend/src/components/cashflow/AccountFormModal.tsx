@@ -13,6 +13,7 @@ import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
 import { toNepalDayAd, convertADtoBS } from "@/common/lib/nepali-date";
+import { useIsViewOnly } from "@/common/store/store";
 import { toast } from "sonner";
 
 function todayBs(): string {
@@ -49,6 +50,7 @@ export function AccountFormModal({
   isCashAccount = false,
   onSubmit,
 }: AccountFormModalProps) {
+  const isViewOnly = useIsViewOnly();
   const [name, setName] = useState(initial?.name ?? "");
   const [openingStr, setOpeningStr] = useState(
     initial ? String(initial.openingBalance) : "0",
@@ -65,6 +67,7 @@ export function AccountFormModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     const trimmed = name.trim();
     const opening = Number(openingStr);
     if (!trimmed) return toast.error("Account name is required");

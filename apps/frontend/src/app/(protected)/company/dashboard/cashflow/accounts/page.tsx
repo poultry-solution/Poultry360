@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@/common/store/store";
+import { useAuth, useIsViewOnly } from "@/common/store/store";
 import { CashflowNoAccess } from "@/components/company/CashflowNoAccess";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 
 import { AccountFormModal } from "@/components/cashflow/AccountFormModal";
 import { CashflowDeleteConfirmDialog } from "@/components/cashflow/CashflowDeleteConfirmDialog";
@@ -35,6 +36,7 @@ type EditState =
   | { mode: "edit"; account: CashAccount };
 
 function CompanyCashflowAccountsPageContent() {
+  const isViewOnly = useIsViewOnly();
   const [showArchived, setShowArchived] = useState(false);
   const accountsQ = useGetCashflowAccounts(showArchived);
   const create = useCreateBankAccount();
@@ -55,6 +57,7 @@ function CompanyCashflowAccountsPageContent() {
   );
 
   async function handleRename(a: CashAccount) {
+    if (isViewOnly) return;
     const next = window.prompt("New account name", a.name);
     if (!next || next.trim() === a.name) return;
     try {
@@ -66,6 +69,7 @@ function CompanyCashflowAccountsPageContent() {
   }
 
   async function handleArchiveToggle(a: CashAccount) {
+    if (isViewOnly) return;
     const archiving = a.archivedAt === null;
     try {
       await patch.mutateAsync({
@@ -80,6 +84,7 @@ function CompanyCashflowAccountsPageContent() {
 
   async function confirmDelete(password: string) {
     if (!deleteTarget) return;
+    if (isViewOnly) return;
     try {
       await del.mutateAsync({ id: deleteTarget.id, password });
       toast.success("Account deleted");
@@ -101,9 +106,9 @@ function CompanyCashflowAccountsPageContent() {
           </Link>
           <h1 className="text-xl font-semibold">Accounts</h1>
         </div>
-        <Button onClick={() => setModal({ mode: "add" })}>
+        <WriteButton onClick={() => setModal({ mode: "add" })}>
           Add bank account
-        </Button>
+        </WriteButton>
       </header>
 
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -146,7 +151,7 @@ function CompanyCashflowAccountsPageContent() {
                     {formatCashAmount(a.balance)}
                   </span>
                   {a.type === "CASH" && (
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       onClick={() => setModal({ mode: "edit", account: a })}
@@ -155,11 +160,11 @@ function CompanyCashflowAccountsPageContent() {
                     >
                       <Pencil className="mr-1 h-4 w-4" />
                       {a.openingBalanceSetAt ? "Recount cash" : "Set cash"}
-                    </Button>
+                    </WriteButton>
                   )}
                   {a.type === "BANK" && (
                     <div className="flex items-center gap-1">
-                      <Button
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => setModal({ mode: "edit", account: a })}
@@ -167,8 +172,8 @@ function CompanyCashflowAccountsPageContent() {
                         aria-label="Edit opening balance"
                       >
                         <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
+                      </WriteButton>
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => handleRename(a)}
@@ -176,8 +181,8 @@ function CompanyCashflowAccountsPageContent() {
                         aria-label="Rename"
                       >
                         <Type className="h-4 w-4" />
-                      </Button>
-                      <Button
+                      </WriteButton>
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => handleArchiveToggle(a)}
@@ -189,8 +194,8 @@ function CompanyCashflowAccountsPageContent() {
                         ) : (
                           <Archive className="h-4 w-4" />
                         )}
-                      </Button>
-                      <Button
+                      </WriteButton>
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => setDeleteTarget(a)}
@@ -198,7 +203,7 @@ function CompanyCashflowAccountsPageContent() {
                         aria-label="Delete"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </WriteButton>
                     </div>
                   )}
                 </div>
@@ -213,6 +218,7 @@ function CompanyCashflowAccountsPageContent() {
         onOpenChange={(v) => !v && setModal(null)}
         submitting={create.isPending}
         onSubmit={async (input) => {
+          if (isViewOnly) return;
           try {
             await create.mutateAsync(input);
             toast.success("Account added");
@@ -270,6 +276,7 @@ function CompanyCashflowAccountsPageContent() {
         }
         onSubmit={async (input) => {
           if (modal?.mode !== "edit") return;
+          if (isViewOnly) return;
           const acc = modal.account;
           try {
             const tasks: Promise<unknown>[] = [];

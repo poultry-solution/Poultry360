@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, Eye } from "lucide-react";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import {
   Dialog,
@@ -40,6 +41,7 @@ const outputsSummary = (run: ProductionRun, max = 3) => {
 type TableRow = ProductionRun;
 
 export default function CompanyProductionPage() {
+  const router = useRouter();
   const { data, isLoading } = useGetProductionRuns({ page: 1, limit: 100 });
   const runs: ProductionRun[] = data?.data ?? [];
   const [detailRun, setDetailRun] = useState<ProductionRun | null>(null);
@@ -98,12 +100,10 @@ export default function CompanyProductionPage() {
             Record production runs: use raw materials (stock decreases) and log produced items.
           </p>
         </div>
-        <Button asChild className="bg-primary">
-          <Link href="/company/dashboard/production/new">
-            <Plus className="mr-2 h-4 w-4" />
-            Add production
-          </Link>
-        </Button>
+        <WriteButton className="bg-primary" onClick={() => router.push("/company/dashboard/production/new")}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add production
+        </WriteButton>
       </div>
 
       <Card>

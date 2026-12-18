@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 
 import {
   Card,
@@ -30,6 +32,7 @@ import { DateDisplay } from "@/common/components/ui/date-display";
 import { useAuth } from "@/common/store/store";
 
 export default function CompanyHomePage() {
+  const router = useRouter();
   const { user } = useAuth();
   const canViewFinancialSummaries =
     !user?.isStaff ||
@@ -68,12 +71,14 @@ export default function CompanyHomePage() {
         </div>
 
         <div className="flex gap-4">
-          <Link href="/company/dashboard/sales/new">
-            <Button variant="outline" className="gap-2 hover:bg-green-50 hover:text-green-700 border-green-200">
-              <Plus className="h-4 w-4" />
-              Add Sale
-            </Button>
-          </Link>
+          <WriteButton
+            variant="outline"
+            className="gap-2 hover:bg-green-50 hover:text-green-700 border-green-200"
+            onClick={() => router.push("/company/dashboard/sales/new")}
+          >
+            <Plus className="h-4 w-4" />
+            Add Sale
+          </WriteButton>
           <Link href="/company/dashboard/payments">
             <Button variant="outline" className="gap-2 hover:bg-green-50 hover:text-green-700 border-green-200">
               <CreditCard className="h-4 w-4" />

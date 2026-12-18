@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import { Badge } from "@/common/components/ui/badge";
 import {
@@ -22,9 +23,11 @@ import axiosInstance from "@/common/lib/axios";
 import { BusinessDownloadDialog, fetchAllPages } from "@/components/downloads/BusinessDownloadDialog";
 import { toNepalDayAd } from "@/common/lib/nepali-date";
 import { DeleteCompanySaleDialog } from "@/components/company/DeleteCompanySaleDialog";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function CompanySalesPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [page, setPage] = useState(1);
   const [deleteSaleId, setDeleteSaleId] = useState<string | null>(null);
 
@@ -71,14 +74,14 @@ export default function CompanySalesPage() {
         </div>
         <div className="flex gap-2">
           <BusinessDownloadDialog title="sales" fileName="company-sales" getData={downloadSales} />
-          <Button
+          <WriteButton
             onClick={() => router.push("/company/dashboard/sales/new")}
             className="bg-primary"
           >
             <Plus className="mr-2 h-4 w-4" />
             <span className="hidden sm:inline">New Sale</span>
             <span className="sm:hidden">Create</span>
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -159,18 +162,19 @@ export default function CompanySalesPage() {
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </Button>
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (isViewOnly) return;
                         setDeleteSaleId(val as string);
                       }}
                       title="Delete sale"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    </WriteButton>
                   </div>
                 )
               }

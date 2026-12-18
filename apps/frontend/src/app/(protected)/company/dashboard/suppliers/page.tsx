@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import {
@@ -26,9 +27,11 @@ import { toast } from "sonner";
 import axiosInstance from "@/common/lib/axios";
 import { BusinessDownloadDialog } from "@/components/downloads/BusinessDownloadDialog";
 import { toNepalDayAd } from "@/common/lib/nepali-date";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function CompanySuppliersPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
@@ -55,6 +58,7 @@ export default function CompanySuppliersPage() {
   };
 
   const handleAddSupplier = async () => {
+    if (isViewOnly) return;
     if (!name.trim()) {
       toast.error("Supplier name is required");
       return;
@@ -86,10 +90,10 @@ export default function CompanySuppliersPage() {
         </div>
         <div className="flex gap-2">
           <BusinessDownloadDialog title="suppliers" fileName="company-suppliers" getData={downloadSuppliers} hasDateFilter={false} />
-          <Button onClick={() => setAddOpen(true)} className="bg-primary">
+          <WriteButton onClick={() => setAddOpen(true)} className="bg-primary">
             <Plus className="mr-2 h-4 w-4" />
             Add Supplier
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -170,9 +174,9 @@ export default function CompanySuppliersPage() {
             <Button variant="outline" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddSupplier} disabled={createMutation.isPending}>
+            <WriteButton onClick={handleAddSupplier} disabled={createMutation.isPending}>
               {createMutation.isPending ? "Saving..." : "Add Supplier"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

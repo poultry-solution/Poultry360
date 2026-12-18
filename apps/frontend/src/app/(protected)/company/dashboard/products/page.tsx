@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import {
   Select,
@@ -40,8 +41,10 @@ import {
 } from "@/fetchers/company/companyProductQueries";
 import axiosInstance from "@/common/lib/axios";
 import { BusinessDownloadDialog, fetchAllPages } from "@/components/downloads/BusinessDownloadDialog";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function CompanyProductsPage() {
+  const isViewOnly = useIsViewOnly();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("");
@@ -118,6 +121,7 @@ export default function CompanyProductsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     const payload = {
       ...formData,
@@ -153,6 +157,7 @@ export default function CompanyProductsPage() {
 
   const handleConfirmDelete = async () => {
     if (!productToDelete) return;
+    if (isViewOnly) return;
 
     try {
       await deleteMutation.mutateAsync(productToDelete.id);
@@ -196,11 +201,11 @@ export default function CompanyProductsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <BusinessDownloadDialog title="inventory" fileName="company-inventory" getData={downloadInventory} hasDateFilter={false} buttonLabel="Download inventory" />
-          <Button onClick={() => handleOpenDialog()} className="bg-primary">
+          <WriteButton onClick={() => handleOpenDialog()} className="bg-primary">
             <Plus className="mr-2 h-4 w-4" />
             <span className="hidden sm:inline">Add Product</span>
             <span className="sm:hidden">Add</span>
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -313,7 +318,7 @@ export default function CompanyProductsPage() {
                 width: '110px',
                 render: (_, row) => (
                   <div className="flex justify-end gap-1">
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       className="h-7 w-7 p-0"
@@ -321,8 +326,8 @@ export default function CompanyProductsPage() {
                       title="Edit"
                     >
                       <Edit className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
+                    </WriteButton>
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       className="h-7 w-7 p-0"
@@ -330,7 +335,7 @@ export default function CompanyProductsPage() {
                       title="Delete"
                     >
                       <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                    </Button>
+                    </WriteButton>
                   </div>
                 )
               }
@@ -591,7 +596,7 @@ export default function CompanyProductsPage() {
               >
                 Cancel
               </Button>
-              <Button
+              <WriteButton
                 type="submit"
                 disabled={createMutation.isPending || updateMutation.isPending}
               >
@@ -600,7 +605,7 @@ export default function CompanyProductsPage() {
                   : editingProduct
                     ? "Update Product"
                     : "Add Product"}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -638,7 +643,7 @@ export default function CompanyProductsPage() {
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               type="button"
               variant="destructive"
               className="bg-red-600 mx-2 hover:bg-red-700 text-white"
@@ -646,7 +651,7 @@ export default function CompanyProductsPage() {
               disabled={deleteMutation.isPending}
             >
               {deleteMutation.isPending ? "Deleting..." : "Delete"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

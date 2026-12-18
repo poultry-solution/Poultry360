@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/common/components/ui/dialog";
+import { useIsViewOnly } from "@/common/store/store";
 import { useDeleteCompanySale } from "@/fetchers/company/companySaleQueries";
 
 /**
@@ -30,6 +32,7 @@ export function DeleteCompanySaleDialog({
 }) {
   const [password, setPassword] = useState("");
   const mutation = useDeleteCompanySale();
+  const isViewOnly = useIsViewOnly();
 
   useEffect(() => {
     if (!saleId) setPassword("");
@@ -37,6 +40,7 @@ export function DeleteCompanySaleDialog({
 
   const handleDelete = () => {
     if (!saleId) return;
+    if (isViewOnly) return;
     // Guard against double-click: a second click can land in the same React
     // tick before the button's `disabled` prop re-renders, which otherwise
     // fires the mutation twice — the second attempt finds the sale already
@@ -94,14 +98,14 @@ export function DeleteCompanySaleDialog({
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               variant="destructive"
               size="sm"
               disabled={!password || mutation.isPending}
               onClick={handleDelete}
             >
               {mutation.isPending ? "Deleting..." : "Delete Sale"}
-            </Button>
+            </WriteButton>
           </div>
         </div>
       </DialogContent>
