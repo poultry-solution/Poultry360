@@ -7,7 +7,7 @@ import { Label } from "@/common/components/ui/label";
 import { Input } from "@/common/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
 import { CALENDAR_TOGGLE_VISIBLE } from "@/common/config/calendar";
-import { useAuth, useAuthStore } from "@/common/store/store";
+import { useAuth, useAuthStore, useIsViewOnly } from "@/common/store/store";
 import { useState } from "react";
 import { toast } from "sonner";
 import axiosInstance from "@/common/lib/axios";
@@ -20,6 +20,7 @@ import {
 
 export default function SettingsPage() {
   const { user } = useAuth();
+  const isViewOnly = useIsViewOnly();
   const { t, language: uiLanguage, setLanguage } = useI18n();
   const [calendarType, setCalendarType] = useState<'AD' | 'BS'>(user?.calendarType || 'AD');
   const purchaseBillFeature = useAccountFeature(
@@ -32,6 +33,7 @@ export default function SettingsPage() {
 
 
   const handleLanguageChange = async (newLanguage: string) => {
+    if (isViewOnly) return;
     try {
       const nextUiLanguage = newLanguage === "NEPALI" ? "ne" : "en";
       setLanguage(nextUiLanguage);
@@ -43,6 +45,7 @@ export default function SettingsPage() {
   };
 
   const handleCalendarChange = async (newCalendar: string) => {
+    if (isViewOnly) return;
     try {
       const { data } = await axiosInstance.patch<{ success: boolean; data: typeof user }>(
         "/users/preferences",
@@ -59,6 +62,7 @@ export default function SettingsPage() {
   };
 
   const handlePurchaseBillToggle = async () => {
+    if (isViewOnly) return;
     try {
       await updateAccountFeature.mutateAsync({
         featureKey: ACCOUNT_FEATURE_KEYS.FARMER_PURCHASE_BILL_UPLOAD,
@@ -73,6 +77,7 @@ export default function SettingsPage() {
   };
 
   const handleListForSaleToggle = async () => {
+    if (isViewOnly) return;
     try {
       await updateAccountFeature.mutateAsync({
         featureKey: ACCOUNT_FEATURE_KEYS.FARMER_LIST_FOR_SALE,
@@ -85,6 +90,7 @@ export default function SettingsPage() {
   };
 
   const handleCfcrToggle = async () => {
+    if (isViewOnly) return;
     try {
       await updateAccountFeature.mutateAsync({
         featureKey: ACCOUNT_FEATURE_KEYS.FARMER_CFCR,
@@ -186,8 +192,9 @@ export default function SettingsPage() {
                 aria-checked={purchaseBillFeature.isEnabled}
                 aria-label={t("settings.purchaseBillUpload")}
                 disabled={
-                  purchaseBillFeature.isLoading || updateAccountFeature.isPending
+                  purchaseBillFeature.isLoading || updateAccountFeature.isPending || isViewOnly
                 }
+                title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
                 onClick={handlePurchaseBillToggle}
                 className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                   purchaseBillFeature.isEnabled ? "bg-emerald-600" : "bg-gray-300"
@@ -224,7 +231,8 @@ export default function SettingsPage() {
                 role="switch"
                 aria-checked={cfcrFeature.isEnabled}
                 aria-label={t("settings.cfcr")}
-                disabled={cfcrFeature.isLoading || updateAccountFeature.isPending}
+                disabled={cfcrFeature.isLoading || updateAccountFeature.isPending || isViewOnly}
+                title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
                 onClick={handleCfcrToggle}
                 className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                   cfcrFeature.isEnabled ? "bg-emerald-600" : "bg-gray-300"
@@ -260,7 +268,8 @@ export default function SettingsPage() {
                 role="switch"
                 aria-checked={listForSaleFeature.isEnabled}
                 aria-label={t("settings.listForSale")}
-                disabled={listForSaleFeature.isLoading || updateAccountFeature.isPending}
+                disabled={listForSaleFeature.isLoading || updateAccountFeature.isPending || isViewOnly}
+                title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
                 onClick={handleListForSaleToggle}
                 className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                   listForSaleFeature.isEnabled ? "bg-emerald-600" : "bg-gray-300"
@@ -288,8 +297,9 @@ export default function SettingsPage() {
             <Select
               value={uiLanguage === "ne" ? "NEPALI" : "ENGLISH"}
               onValueChange={handleLanguageChange}
+              disabled={isViewOnly}
             >
-              <SelectTrigger className="bg-white">
+              <SelectTrigger className="bg-white" title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-white">
@@ -302,8 +312,8 @@ export default function SettingsPage() {
           {CALENDAR_TOGGLE_VISIBLE && (
             <div>
               <Label>{t("settings.calendar")}</Label>
-              <Select value={calendarType} onValueChange={handleCalendarChange}>
-                <SelectTrigger className="bg-white">
+              <Select value={calendarType} onValueChange={handleCalendarChange} disabled={isViewOnly}>
+                <SelectTrigger className="bg-white" title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-white">

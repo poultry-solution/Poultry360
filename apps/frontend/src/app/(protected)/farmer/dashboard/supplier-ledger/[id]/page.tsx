@@ -23,6 +23,8 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
@@ -84,6 +86,7 @@ const LEDGER_PAGE_LIMIT = 10;
 export default function SupplierDetailPage() {
   const params = useParams();
   const reminderText = useReminderText("farmer");
+  const isViewOnly = useIsViewOnly();
   const router = useRouter();
   const supplierId = params.id as string;
 
@@ -255,6 +258,7 @@ export default function SupplierDetailPage() {
   ];
 
   function openEditOpening() {
+    if (isViewOnly) return;
     const current = openingBalance?.amount != null ? Number(openingBalance.amount) : 0;
     setOpeningAmount(String(Math.abs(current || 0)));
     setOpeningDirection(current >= 0 ? "OWED" : "ADVANCE");
@@ -263,6 +267,7 @@ export default function SupplierDetailPage() {
   }
 
   async function saveOpening() {
+    if (isViewOnly) return;
     const amt = Number(openingAmount || 0);
     if (!Number.isFinite(amt)) return;
     const signed = openingDirection === "OWED" ? Math.abs(amt) : -Math.abs(amt);
@@ -604,9 +609,9 @@ export default function SupplierDetailPage() {
             <Button variant="outline" onClick={() => setIsEditOpeningOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={saveOpening} disabled={setOpeningBalance.isPending}>
+            <WriteButton onClick={saveOpening} disabled={setOpeningBalance.isPending}>
               {setOpeningBalance.isPending ? "Saving..." : "Save"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

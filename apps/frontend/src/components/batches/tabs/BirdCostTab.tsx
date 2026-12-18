@@ -4,6 +4,8 @@ import { useState } from "react";
 import { AlertTriangle, Bird, ChevronRight, HandCoins, Loader2, Scale, Settings2, Skull, Tag, TrendingUp, Weight, Wheat } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { convertADtoBS, BS_MONTH_NAMES } from "@/common/lib/nepali-date";
@@ -108,8 +110,10 @@ function MarketRateStrip({ batchId, view }: { batchId: string; view: BatchBirdCo
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(rate ? String(rate) : "");
   const save = useUpdateBatchMarketRate(batchId);
+  const isViewOnly = useIsViewOnly();
 
   const submit = async () => {
+    if (isViewOnly) return;
     try {
       await save.mutateAsync({ marketRatePerKg: value.trim() === "" ? null : Number(value) });
       toast.success("Saved");
@@ -133,10 +137,10 @@ function MarketRateStrip({ batchId, view }: { batchId: string; view: BatchBirdCo
             <span className="text-gray-500">not entered</span>
           )}
         </p>
-        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <WriteButton size="sm" variant="outline" onClick={() => setOpen(true)}>
           <Settings2 className="mr-1.5 h-4 w-4" />
           {rate ? "Change" : "Enter rate"}
-        </Button>
+        </WriteButton>
       </div>
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Market rate">
         <ModalContent>
@@ -152,10 +156,10 @@ function MarketRateStrip({ batchId, view }: { batchId: string; view: BatchBirdCo
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={save.isPending}>
+          <WriteButton onClick={submit} disabled={save.isPending}>
             {save.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
             Save
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </>

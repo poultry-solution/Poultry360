@@ -9,6 +9,7 @@ import {
 } from "@/fetchers/farmer/farmerProductionQueries";
 import { AccountFeatureGuard } from "@/components/features/AccountFeatureGuard";
 import { ACCOUNT_FEATURE_KEYS } from "@/fetchers/accountFeatureQueries";
+import { useIsViewOnly } from "@/common/store/store";
 import { useI18n } from "@/i18n/useI18n";
 
 export default function FarmerProductionPage() {
@@ -24,6 +25,7 @@ export default function FarmerProductionPage() {
 
 function FarmerProductionContent() {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const [search, setSearch] = useState("");
   const { data, isLoading } = useGetFarmerProduction({
     limit: 100,
@@ -42,6 +44,7 @@ function FarmerProductionContent() {
       search={search}
       onSearchChange={setSearch}
       onRemove={async (run) => {
+        if (isViewOnly) return;
         try {
           await remove.mutateAsync(run.id);
           toast.success(t("production.toast.undone"));

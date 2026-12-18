@@ -1,6 +1,8 @@
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Plus, Loader2, Trash2 } from "lucide-react";
 import { DateDisplay } from "@/common/components/ui/date-display";
@@ -25,6 +27,7 @@ export function GrowthTab({
   onDeleteWeight,
   isDeletingWeight,
 }: GrowthTabProps) {
+  const isViewOnly = useIsViewOnly();
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -36,13 +39,13 @@ export function GrowthTab({
         </div>
         <div className="shrink-0 w-full sm:w-auto">
           {!isBatchClosed && (
-            <Button
+            <WriteButton
               className="bg-primary hover:bg-primary/90 w-full sm:w-auto"
               onClick={() => setIsWeightModalOpen(true)}
             >
               <Plus className="h-4 w-4 mr-2" />
               Record Weight
-            </Button>
+            </WriteButton>
           )}
           {isBatchClosed && (
             <Badge variant="secondary" className="bg-gray-100 text-gray-600 w-full sm:w-auto justify-center">
@@ -115,7 +118,7 @@ export function GrowthTab({
                         <td className="px-4 py-2">{w.notes || "—"}</td>
                         <td className="px-4 py-2 text-right">
                           {!isBatchClosed && w.source === "MANUAL" ? (
-                            <Button
+                            <WriteButton
                               type="button"
                               variant="ghost"
                               size="icon"
@@ -123,14 +126,14 @@ export function GrowthTab({
                               onClick={() => onDeleteWeight(w)}
                               disabled={isDeletingWeight}
                               aria-label={`Delete weight from ${w.date}`}
-                              title="Delete weight"
+                              title={isViewOnly ? undefined : "Delete weight"}
                             >
                               {isDeletingWeight ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
                               ) : (
                                 <Trash2 className="h-4 w-4" />
                               )}
-                            </Button>
+                            </WriteButton>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}

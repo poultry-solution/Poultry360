@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { useState, useEffect } from "react";
 import { Modal } from "@/common/components/ui/modal";
@@ -84,6 +86,7 @@ const emptyProductForm = {
 };
 
 export default function InventoryPage() {
+  const isViewOnly = useIsViewOnly();
   const [activeTab, setActiveTab] = useState<
     | "feed"
     | "chicks"
@@ -259,6 +262,7 @@ export default function InventoryPage() {
   };
 
   const handleReorderSubmit = async () => {
+    if (isViewOnly) return;
     if (!reorderRow || !reorderQuantity || parseFloat(reorderQuantity) <= 0) {
       toast.error(t("farmer.inventory.validation.quantityRequired"));
       return;
@@ -312,6 +316,7 @@ export default function InventoryPage() {
   };
 
   const handleSaveProduct = async () => {
+    if (isViewOnly) return;
     const minStock =
       productForm.minStock === "" ? null : Number(productForm.minStock);
 
@@ -350,6 +355,7 @@ export default function InventoryPage() {
   const handleArchiveProduct = async (
     product: FarmerManufacturedProduct
   ) => {
+    if (isViewOnly) return;
     if (!confirm(t("farmer.inventory.ui.archiveConfirm", { name: product.name }))) return;
 
     try {
@@ -543,7 +549,7 @@ export default function InventoryPage() {
           return (
             <div className="flex items-center gap-1">
               {showReorder && (
-                <Button
+                <WriteButton
                   size="sm"
                   variant="outline"
                   className="h-7 px-2 text-xs"
@@ -551,10 +557,10 @@ export default function InventoryPage() {
                 >
                   <RefreshCw className="h-3 w-3 mr-1" />
                   {t("farmer.inventory.reorder.button")}
-                </Button>
+                </WriteButton>
               )}
               {canDelete && (
-                <Button
+                <WriteButton
                   size="sm"
                   variant="outline"
                   className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -562,6 +568,7 @@ export default function InventoryPage() {
                   aria-label={t("farmer.inventory.ui.delete")}
                   title={t("farmer.inventory.ui.delete")}
                   onClick={() => {
+                    if (isViewOnly) return;
                     if (!confirm(t("farmer.inventory.deleteConfirm", { name: item.name }))) return;
                     deleteInventoryMutation.mutate(item.id, {
                       onSuccess: () => toast.success(t("farmer.inventory.deleteSuccess")),
@@ -570,7 +577,7 @@ export default function InventoryPage() {
                   }}
                 >
                   <Trash2 className="h-3 w-3" />
-                </Button>
+                </WriteButton>
               )}
             </div>
           );
@@ -641,16 +648,16 @@ export default function InventoryPage() {
 
         return (
           <div className="flex items-center gap-1">
-            <Button
+            <WriteButton
               variant="outline"
               size="sm"
               onClick={() => openEditProduct(product)}
             >
               <Pencil className="mr-1 h-3.5 w-3.5" />
               {t("farmer.inventory.ui.edit")}
-            </Button>
+            </WriteButton>
             {!hasStock && (
-              <Button
+              <WriteButton
                 variant="outline"
                 size="sm"
                 className="text-red-600 hover:bg-red-50 hover:text-red-700"
@@ -659,7 +666,7 @@ export default function InventoryPage() {
               >
                 <Trash2 className="mr-1 h-3.5 w-3.5" />
                 {t("farmer.inventory.ui.archive")}
-              </Button>
+              </WriteButton>
             )}
           </div>
         );
@@ -708,16 +715,16 @@ export default function InventoryPage() {
           <BusinessDownloadDialog title="inventory" fileName="farmer-inventory" getData={downloadInventory} hasDateFilter={false} buttonLabel="Download inventory" />
         {activeTab === "self-made" ? (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={openCreateProduct}>
+            <WriteButton variant="outline" onClick={openCreateProduct}>
               <Plus className="mr-1 h-4 w-4" />
               {t("farmer.inventory.ui.addProduct")}
-            </Button>
-            <Button asChild>
+            </WriteButton>
+            <WriteButton asChild>
               <Link href="/farmer/dashboard/production/new">
                 <Factory className="mr-1 h-4 w-4" />
                 {t("farmer.inventory.ui.addProduction")}
               </Link>
-            </Button>
+            </WriteButton>
           </div>
         ) : null}
         </div>
@@ -918,10 +925,10 @@ export default function InventoryPage() {
                 <p className="mt-1 text-sm">
                   {t("farmer.inventory.ui.addProductHint")}
                 </p>
-                <Button className="mt-4" onClick={openCreateProduct}>
+                <WriteButton className="mt-4" onClick={openCreateProduct}>
                   <Plus className="mr-1 h-4 w-4" />
                   {t("farmer.inventory.ui.addProduct")}
-                </Button>
+                </WriteButton>
               </div>
             ) : (
               <DataTable
@@ -1099,7 +1106,7 @@ export default function InventoryPage() {
             <Button variant="outline" onClick={closeProductModal}>
               {t("farmer.inventory.ui.cancel")}
             </Button>
-            <Button
+            <WriteButton
               onClick={handleSaveProduct}
               disabled={createProduct.isPending || updateProduct.isPending}
             >
@@ -1108,7 +1115,7 @@ export default function InventoryPage() {
                 : editingProduct
                   ? t("farmer.inventory.ui.saveChanges")
                   : t("farmer.inventory.ui.addProduct")}
-            </Button>
+            </WriteButton>
           </div>
         </div>
       </Modal>
@@ -1171,7 +1178,7 @@ export default function InventoryPage() {
             <Button variant="outline" onClick={() => setReorderRow(null)}>
               {t("farmer.inventory.modal.cancel")}
             </Button>
-            <Button
+            <WriteButton
               onClick={handleReorderSubmit}
               className="bg-primary hover:bg-primary/90"
               disabled={reorderMutation.isPending || !reorderQuantity || parseFloat(reorderQuantity) <= 0}
@@ -1184,7 +1191,7 @@ export default function InventoryPage() {
               ) : (
                 t("farmer.inventory.reorder.submit")
               )}
-            </Button>
+            </WriteButton>
           </div>
         </div>
       </Modal>

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Plus, Wallet, Skull, Egg, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n/useI18n";
 import { getTodayLocalDate } from "@/common/lib/utils";
@@ -80,6 +82,7 @@ const initialEggProductionForm = {
  */
 export function QuickActionBtnsFarmer() {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [expenseForm, setExpenseForm] = useState(initialExpenseForm);
   const [expenseErrors, setExpenseErrors] = useState<Record<string, string>>({});
@@ -299,6 +302,7 @@ export function QuickActionBtnsFarmer() {
 
   async function submitExpense(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!validateExpense()) {
       flash("error", "Please fill all required fields");
       return;
@@ -447,6 +451,7 @@ export function QuickActionBtnsFarmer() {
 
   async function submitMortality(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!validateMortality()) {
       flash("error", "Please fill all required fields");
       return;
@@ -542,6 +547,7 @@ export function QuickActionBtnsFarmer() {
 
   async function submitEggProduction(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!validateEggProduction() || !eggProductionForm.batchId) return;
     try {
       const counts: Record<string, number> = {};
@@ -579,8 +585,10 @@ export function QuickActionBtnsFarmer() {
         <Link
           href={`/farmer/dashboard/sales-ledger?${SALES_LEDGER_OPEN_MODAL_PARAM}`}
           className="inline-flex"
+          onClick={(e) => { if (isViewOnly) e.preventDefault(); }}
+          aria-disabled={isViewOnly}
         >
-          <Button
+          <WriteButton
             type="button"
             variant="outline"
             size="sm"
@@ -588,9 +596,9 @@ export function QuickActionBtnsFarmer() {
           >
             <Plus className="h-4 w-4" />
             {t("farmer.dashboard.quickActions.addSale")}
-          </Button>
+          </WriteButton>
         </Link>
-        <Button
+        <WriteButton
             type="button"
             variant="outline"
             size="sm"
@@ -599,8 +607,8 @@ export function QuickActionBtnsFarmer() {
         >
           <Wallet className="h-4 w-4" />
           {t("farmer.dashboard.quickActions.addExpense")}
-        </Button>
-        <Button
+        </WriteButton>
+        <WriteButton
           type="button"
           variant="outline"
           size="sm"
@@ -609,9 +617,9 @@ export function QuickActionBtnsFarmer() {
         >
           <Skull className="h-4 w-4" />
           {t("farmer.dashboard.quickActions.addMortality")}
-        </Button>
+        </WriteButton>
         {layersBatches.length > 0 && (
-          <Button
+          <WriteButton
             type="button"
             variant="outline"
             size="sm"
@@ -620,7 +628,7 @@ export function QuickActionBtnsFarmer() {
           >
             <Egg className="h-4 w-4" />
             {t("farmer.dashboard.quickActions.addEggProduction")}
-          </Button>
+          </WriteButton>
         )}
       </div>
 
@@ -756,7 +764,7 @@ export function QuickActionBtnsFarmer() {
             <Button type="button" variant="outline" onClick={closeEggProductionModal}>
               Cancel
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               disabled={createEggProductionMutation.isPending || eggTypes.length === 0}
               className="bg-green-600 hover:bg-green-700 text-white"
@@ -772,7 +780,7 @@ export function QuickActionBtnsFarmer() {
                   Add record
                 </>
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>

@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/common/components/ui/dialog";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Textarea } from "@/common/components/ui/textarea";
@@ -149,9 +150,9 @@ export function TransferModal({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <WriteButton type="submit" disabled={submitting}>
               {submitting ? "Transferring..." : "Transfer"}
-            </Button>
+            </WriteButton>
           </div>
         </form>
       </DialogContent>

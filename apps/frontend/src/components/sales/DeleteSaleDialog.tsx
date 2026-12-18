@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/common/components/ui/alert-dialog";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { formatRupeesExact } from "@/common/lib/utils";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -76,10 +77,10 @@ export function DeleteSaleDialog({ sale, onClose, onDelete }: DeleteSaleDialogPr
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>{t("saleDelete.cancel")}</AlertDialogCancel>
-          <Button onClick={confirm} disabled={deleting} className="bg-red-600 text-white hover:bg-red-700">
+          <WriteButton onClick={confirm} disabled={deleting} className="bg-red-600 text-white hover:bg-red-700">
             {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {deleting ? t("saleDelete.deleting") : t("saleDelete.delete")}
-          </Button>
+          </WriteButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

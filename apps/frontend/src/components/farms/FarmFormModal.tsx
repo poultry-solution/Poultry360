@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Textarea } from "@/common/components/ui/textarea";
@@ -23,6 +25,7 @@ type Errors = Partial<Record<"name" | "capacity", string>>;
 
 export function FarmFormModal({ isOpen, onClose, farm, onSaved }: FarmFormModalProps) {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const createFarm = useCreateFarm();
   const updateFarm = useUpdateFarm();
   const [name, setName] = useState("");
@@ -51,6 +54,7 @@ export function FarmFormModal({ isOpen, onClose, farm, onSaved }: FarmFormModalP
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isViewOnly) return;
     if (saving) return;
     const input = validate();
     if (!input) return;
@@ -123,10 +127,10 @@ export function FarmFormModal({ isOpen, onClose, farm, onSaved }: FarmFormModalP
           <Button type="button" variant="outline" onClick={onClose}>
             {t("farmer.farms.form.cancel")}
           </Button>
-          <Button type="submit" disabled={saving}>
+          <WriteButton type="submit" disabled={saving}>
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             {farm ? t("farmer.farms.form.save") : t("farmer.farms.form.create")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </form>
     </Modal>

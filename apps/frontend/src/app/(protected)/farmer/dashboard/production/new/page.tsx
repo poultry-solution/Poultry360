@@ -12,6 +12,7 @@ import {
 import { useCreateFarmerProduction } from "@/fetchers/farmer/farmerProductionQueries";
 import { AccountFeatureGuard } from "@/components/features/AccountFeatureGuard";
 import { ACCOUNT_FEATURE_KEYS } from "@/fetchers/accountFeatureQueries";
+import { useIsViewOnly } from "@/common/store/store";
 import { useI18n } from "@/i18n/useI18n";
 
 interface FarmerRawMaterial {
@@ -39,6 +40,7 @@ export default function NewFarmerProductionPage() {
 
 function NewFarmerProductionContent() {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const router = useRouter();
   const createProduction = useCreateFarmerProduction();
   const [materialSearch, setMaterialSearch] = useState("");
@@ -87,6 +89,7 @@ function NewFarmerProductionContent() {
       onMaterialSearch={setMaterialSearch}
       onProductSearch={setProductSearch}
       onSubmit={async (input) => {
+        if (isViewOnly) return;
         try {
           await createProduction.mutateAsync(input);
           toast.success(t("production.toast.saved"));

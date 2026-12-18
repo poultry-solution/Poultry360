@@ -6,10 +6,11 @@ import { toast } from "sonner";
 import { BillSettingsInputSchema, type BillDetails } from "@myapp/shared-types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Textarea } from "@/common/components/ui/textarea";
-import { useAuth } from "@/common/store/store";
+import { useAuth, useIsViewOnly } from "@/common/store/store";
 import { formatNepalPhone, nepalPhoneDigits } from "@/common/lib/utils";
 import { useI18n } from "@/i18n/useI18n";
 import { BillBusinessHeader } from "@/components/bills/BillDocument";
@@ -40,6 +41,7 @@ function startValues(saved?: BillDetails, defaults?: BillDetails): FormValues {
  */
 export function BillSettingsCard() {
   const { user } = useAuth();
+  const isViewOnly = useIsViewOnly();
   const { t } = useI18n();
   const isStaff = Boolean(user?.isStaff);
   const { data, isLoading } = useGetBillSettings({ enabled: !isStaff });
@@ -92,6 +94,7 @@ export function BillSettingsCard() {
   };
 
   const handleSave = async () => {
+    if (isViewOnly) return;
     if (hasErrors || !changed || updateBillSettings.isPending) return;
     const input = Object.fromEntries(KEYS.map((key) => [key, toSave(key)]));
     const parsed = BillSettingsInputSchema.safeParse(input);
@@ -146,10 +149,10 @@ export function BillSettingsCard() {
           <CardDescription>{t("settings.bill.description")}</CardDescription>
         </div>
         {!editing && !isLoading && (
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <WriteButton variant="outline" size="sm" onClick={() => setEditing(true)}>
             <Pencil className="mr-1.5 h-4 w-4" />
             {t("settings.bill.edit")}
-          </Button>
+          </WriteButton>
         )}
       </CardHeader>
       <CardContent className="space-y-4">
@@ -263,10 +266,10 @@ export function BillSettingsCard() {
             <Button type="button" variant="outline" onClick={cancel} disabled={updateBillSettings.isPending}>
               {t("settings.bill.cancel")}
             </Button>
-            <Button type="button" onClick={handleSave} disabled={hasErrors || !changed || updateBillSettings.isPending}>
+            <WriteButton type="button" onClick={handleSave} disabled={hasErrors || !changed || updateBillSettings.isPending}>
               {updateBillSettings.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t("settings.bill.save")}
-            </Button>
+            </WriteButton>
           </div>
         )}
       </CardContent>

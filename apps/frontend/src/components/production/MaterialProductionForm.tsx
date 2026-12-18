@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import {
   Card,
   CardContent,
@@ -130,6 +132,7 @@ export function MaterialProductionForm({
   onSubmit,
 }: MaterialProductionFormProps) {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const { toDisplayDate } = useCalendar();
   const [date, setDate] = useState(getTodayLocalDate);
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -218,6 +221,7 @@ export function MaterialProductionForm({
     );
 
   const submit = async () => {
+    if (isViewOnly) return;
     const validInputs = inputs.filter(
       (line) => line.inventoryItemId && line.quantity > 0
     );
@@ -611,9 +615,9 @@ export function MaterialProductionForm({
                 <Button variant="outline" asChild>
                   <Link href={backHref}>{t("production.form.cancel")}</Link>
                 </Button>
-                <Button type="button" onClick={submit} disabled={isSubmitting}>
+                <WriteButton type="button" onClick={submit} disabled={isSubmitting}>
                   {isSubmitting ? t("production.form.saving") : t("production.form.save")}
-                </Button>
+                </WriteButton>
               </div>
             </div>
           </div>

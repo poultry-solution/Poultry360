@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Trash2 } from "lucide-react";
 import type {
   CashAccount,
@@ -95,7 +96,7 @@ export function MovementsTable({
                 {formatCashAmount(signed)}
               </span>
               {canDeleteOf(m) && (
-                <Button
+                <WriteButton
                   variant="ghost"
                   size="sm"
                   disabled={deleting === m.id}
@@ -103,7 +104,7 @@ export function MovementsTable({
                   aria-label="Delete entry"
                 >
                   <Trash2 className="h-4 w-4" />
-                </Button>
+                </WriteButton>
               )}
             </div>
           </li>
@@ -158,7 +159,7 @@ export function MovementsTable({
                   {formatCashAmount(signed)}
                 </td>
                 <td className="px-3 py-2 text-right">
-                  <Button
+                  <WriteButton
                     variant="ghost"
                     size="sm"
                     disabled={!canDelete || deleting === m.id}
@@ -166,7 +167,7 @@ export function MovementsTable({
                     onClick={() => onDelete(m)}
                   >
                     <Trash2 className="h-4 w-4" />
-                  </Button>
+                  </WriteButton>
                 </td>
               </tr>
             );

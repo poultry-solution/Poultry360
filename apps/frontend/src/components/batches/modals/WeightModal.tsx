@@ -2,6 +2,7 @@
 
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Loader2 } from "lucide-react";
@@ -188,7 +189,7 @@ export function WeightModal({
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             type="submit"
             className="bg-primary hover:bg-primary/90"
             disabled={isPending}
@@ -201,7 +202,7 @@ export function WeightModal({
             ) : (
               "Save"
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </form>
     </Modal>

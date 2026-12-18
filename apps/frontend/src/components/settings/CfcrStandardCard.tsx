@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { useAuth } from "@/common/store/store";
@@ -132,10 +133,10 @@ export function CfcrStandardCard() {
 
       {canEdit ? (
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <Button type="button" onClick={onSave} disabled={!changed || update.isPending}>
+          <WriteButton type="button" onClick={onSave} disabled={!changed || update.isPending}>
             {update.isPending ? t("settings.updatingFeature") : t("settings.cfcrStandardSave")}
-          </Button>
-          <Button
+          </WriteButton>
+          <WriteButton
             type="button"
             variant="outline"
             disabled={update.isPending || settings.data?.isDefault}
@@ -144,7 +145,7 @@ export function CfcrStandardCard() {
             }
           >
             {t("settings.cfcrStandardUseDefault")}
-          </Button>
+          </WriteButton>
         </div>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">{t("settings.cfcrStandardOwnerOnly")}</p>

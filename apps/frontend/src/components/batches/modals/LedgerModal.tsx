@@ -2,6 +2,7 @@
 
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 
@@ -112,9 +113,9 @@ export function LedgerModal({
           >
             Cancel
           </Button>
-          <Button type="submit" className="bg-primary hover:bg-primary/90">
+          <WriteButton type="submit" className="bg-primary hover:bg-primary/90">
             Save
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </form>
     </Modal>

@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
 import { Textarea } from "@/common/components/ui/textarea";
@@ -289,14 +290,14 @@ export function NotesPanel({
           </div>
           {formError && <p className="text-sm text-red-600">{formError}</p>}
           <div className="flex justify-end">
-            <Button type="submit" disabled={creating} className="w-full sm:w-auto">
+            <WriteButton type="submit" disabled={creating} className="w-full sm:w-auto">
               {creating ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Plus className="mr-2 h-4 w-4" />
               )}
               Add note
-            </Button>
+            </WriteButton>
           </div>
         </form>
 
@@ -368,10 +369,10 @@ export function NotesPanel({
                         <Button type="button" variant="outline" size="sm" onClick={cancelEditing} disabled={updating}>
                           Cancel
                         </Button>
-                        <Button type="button" size="sm" onClick={() => void handleUpdate(note.id)} disabled={updating}>
+                        <WriteButton type="button" size="sm" onClick={() => void handleUpdate(note.id)} disabled={updating}>
                           {updating && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                           Save
-                        </Button>
+                        </WriteButton>
                       </div>
                     </li>
                   );
@@ -379,7 +380,7 @@ export function NotesPanel({
 
                 const actions = canChange ? (
                   <div className="flex shrink-0 justify-end gap-1 md:items-start">
-                    <Button
+                    <WriteButton
                       type="button"
                       variant="ghost"
                       size="sm"
@@ -388,8 +389,8 @@ export function NotesPanel({
                     >
                       <Pencil className="mr-1 h-3.5 w-3.5" />
                       Edit
-                    </Button>
-                    <Button
+                    </WriteButton>
+                    <WriteButton
                       type="button"
                       variant="ghost"
                       size="sm"
@@ -399,7 +400,7 @@ export function NotesPanel({
                     >
                       <Trash2 className="mr-1 h-3.5 w-3.5" />
                       Delete
-                    </Button>
+                    </WriteButton>
                   </div>
                 ) : null;
                 // Who wrote it and when (Nepal time), plus "edited" when changed later.

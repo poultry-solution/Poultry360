@@ -1,6 +1,7 @@
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import Link from "next/link";
 import { Activity, AlertTriangle, CheckCircle, LogOut, TrendingUp, TrendingDown } from "lucide-react";
 import { rupees } from "@/components/dashboard/StatsCards";
@@ -490,7 +491,7 @@ export function OverviewTab({
                     {fcrSummaryMessage}
                   </p>
                   {!isBatchClosed && weightCanRefreshFcr && (
-                    <Button
+                    <WriteButton
                       type="button"
                       variant="outline"
                       size="sm"
@@ -498,7 +499,7 @@ export function OverviewTab({
                       onClick={onRecordWeight}
                     >
                       Record weight
-                    </Button>
+                    </WriteButton>
                   )}
                 </div>
               )}

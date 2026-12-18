@@ -63,6 +63,7 @@ const STAFF_ACCESS_MODULES: Record<StaffModule, {
     staffDescription: "Payroll staff records are managed elsewhere.",
     defaultPermissions: ["FARMER_MANAGE_OPERATIONS"],
     permissionDescription: "Farm operations access is included with every staff login. Choose any additional areas this staff member needs.",
+    supportsViewOnly: true,
     permissions: [
       { permission: "FARMER_VIEW_FINANCIAL_SUMMARIES", label: "Financial summaries", description: "Private dashboard totals, balances, and financial summaries" },
       { permission: "FARMER_VIEW_CASH_HISTORY", label: "Cash & Bank", description: "See cash and bank balances and all entries" },

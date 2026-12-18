@@ -12,6 +12,8 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { Badge } from "@/common/components/ui/badge";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
@@ -119,6 +121,7 @@ const LEDGER_PAGE_LIMIT = 10;
 
 export default function SalesLedgerPage() {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const searchParams = useSearchParams();
   const router = useRouter();
   // State management
@@ -709,6 +712,7 @@ export default function SalesLedgerPage() {
   }
 
   async function handlePaymentDeletePasswordConfirm() {
+    if (isViewOnly) return;
     if (selectedPaymentIds.size === 0 || !paymentDeletePasswordForm.password) return;
 
     // Build a map of id -> customerId before deleting
@@ -785,6 +789,7 @@ export default function SalesLedgerPage() {
 
   const handleSaleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     console.log("🚀 Sales form submitted", saleForm);
 
     // Validation (same as home page)
@@ -989,6 +994,7 @@ export default function SalesLedgerPage() {
 
   const handlePartySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     try {
       if (editingPartyId) {
@@ -1039,6 +1045,7 @@ export default function SalesLedgerPage() {
 
   const handlePaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     // Block a second click (or Enter) while the first payment is still saving.
     if (paymentSubmittingRef.current || !validatePayment() || !selectedParty) return;
     paymentSubmittingRef.current = true;
@@ -1103,6 +1110,7 @@ export default function SalesLedgerPage() {
   };
 
   const confirmDeleteParty = async () => {
+    if (isViewOnly) return;
     if (!partyToDelete) return;
     try {
       await deleteCustomerMutation.mutateAsync(partyToDelete);
@@ -1331,7 +1339,7 @@ export default function SalesLedgerPage() {
               Closed
             </Badge>
           ) : (
-            <Button
+            <WriteButton
               variant="outline"
               size="sm"
               className="h-8 w-8 p-0 hover:bg-red-50 hover:border-red-300"
@@ -1340,7 +1348,7 @@ export default function SalesLedgerPage() {
               aria-label={t("saleDelete.delete")}
             >
               <Trash2 className="h-4 w-4" />
-            </Button>
+            </WriteButton>
           )}
         </div>
       ),
@@ -1395,7 +1403,7 @@ export default function SalesLedgerPage() {
           >
             <Eye className="h-4 w-4" />
           </Button>
-          <Button
+          <WriteButton
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0 hover:bg-green-50 hover:border-green-300 hover:text-green-700"
@@ -1415,16 +1423,16 @@ export default function SalesLedgerPage() {
             disabled={Number(row.balance || 0) <= 0}
           >
             <Receipt className="h-4 w-4" />
-          </Button>
-          <Button
+          </WriteButton>
+          <WriteButton
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
             onClick={() => handleEditParty(row)}
           >
             <Edit className="h-4 w-4" />
-          </Button>
-          <Button
+          </WriteButton>
+          <WriteButton
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0 hover:bg-red-50 hover:border-red-300"
@@ -1432,7 +1440,7 @@ export default function SalesLedgerPage() {
             disabled={deleteCustomerMutation.isPending}
           >
             <Trash2 className="h-4 w-4" />
-          </Button>
+          </WriteButton>
         </div>
       ),
     },
@@ -1459,7 +1467,7 @@ export default function SalesLedgerPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {activeTab === "parties" ? <BusinessDownloadDialog title="parties" fileName="farmer-parties" getData={downloadParties} hasDateFilter={false} /> : <BusinessDownloadDialog title="sales" fileName="farmer-sales" getData={downloadSales} />}
-          <Button
+          <WriteButton
             variant="outline"
             size="sm"
             className="text-xs md:text-sm hover:bg-green-50 hover:text-green-700 border-green-200"
@@ -1467,15 +1475,15 @@ export default function SalesLedgerPage() {
           >
             <UserPlus className="mr-1 md:mr-2 h-3.5 w-3.5 md:h-4 md:w-4" />
             {t("farmer.salesLedger.addParty")}
-          </Button>
-          <Button
+          </WriteButton>
+          <WriteButton
             size="sm"
             className="text-xs md:text-sm bg-primary hover:bg-primary/90"
             onClick={() => setIsSaleModalOpen(true)}
           >
             <Plus className="mr-1 md:mr-2 h-3.5 w-3.5 md:h-4 md:w-4" />
             {t("farmer.salesLedger.newSale")}
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -1800,7 +1808,7 @@ export default function SalesLedgerPage() {
                       >
                         <X className="h-3 w-3 mr-1" /> Cancel
                       </Button>
-                      <Button
+                      <WriteButton
                         className="bg-red-600 hover:bg-red-700 text-white h-7 text-xs"
                         size="sm"
                         disabled={selectedPaymentIds.size === 0 || softDeletePayment.isPending}
@@ -1808,7 +1816,7 @@ export default function SalesLedgerPage() {
                       >
                         <Trash2 className="h-3 w-3 mr-1" />
                         {selectedPaymentIds.size}
-                      </Button>
+                      </WriteButton>
                     </>
                   ) : (
                     <Popover open={isPaymentMenuOpen} onOpenChange={setIsPaymentMenuOpen}>
@@ -1832,7 +1840,8 @@ export default function SalesLedgerPage() {
                         <button
                           type="button"
                           className="flex w-full items-center rounded-sm px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={payments.length === 0}
+                          disabled={payments.length === 0 || isViewOnly}
+                          title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
                           onClick={() => {
                             setIsPaymentMenuOpen(false);
                             setIsPaymentDeleteMode(true);
@@ -2694,7 +2703,7 @@ export default function SalesLedgerPage() {
             >
               {t("farmer.salesLedger.saleModal.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-primary hover:bg-primary/90"
               disabled={isCreating}
@@ -2707,7 +2716,7 @@ export default function SalesLedgerPage() {
               ) : (
                 t("farmer.salesLedger.saleModal.createSale")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
           </div>
         </form>
@@ -2917,7 +2926,7 @@ export default function SalesLedgerPage() {
             >
               {t("farmer.salesLedger.partyModal.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-primary hover:bg-primary/90"
               disabled={
@@ -2936,7 +2945,7 @@ export default function SalesLedgerPage() {
               ) : (
                 t("farmer.salesLedger.partyModal.createParty")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>
@@ -3084,7 +3093,7 @@ export default function SalesLedgerPage() {
             >
               {t("farmer.salesLedger.paymentModal.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-green-600 hover:bg-green-700 text-white"
               disabled={addCustomerPayment.isPending}
@@ -3097,7 +3106,7 @@ export default function SalesLedgerPage() {
               ) : (
                 t("farmer.salesLedger.paymentModal.recordPayment")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>
@@ -3117,6 +3126,8 @@ export default function SalesLedgerPage() {
             <AlertDialogCancel>{t("farmer.salesLedger.deleteParty.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeleteParty}
+              disabled={isViewOnly}
+              title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
               className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
             >
               {t("farmer.salesLedger.deleteParty.delete")}
@@ -3143,7 +3154,7 @@ export default function SalesLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             className="bg-red-600 hover:bg-red-700 text-white"
             onClick={confirmDeletePayments}
             disabled={softDeletePayment.isPending}
@@ -3155,7 +3166,7 @@ export default function SalesLedgerPage() {
             ) : (
               "Delete"
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -3201,7 +3212,7 @@ export default function SalesLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             className="bg-red-600 hover:bg-red-700 text-white"
             onClick={handlePaymentDeletePasswordConfirm}
             disabled={!paymentDeletePasswordForm.password || softDeletePayment.isPending}
@@ -3213,7 +3224,7 @@ export default function SalesLedgerPage() {
             ) : (
               "Confirm Delete"
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 

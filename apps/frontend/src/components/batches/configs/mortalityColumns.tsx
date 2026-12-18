@@ -1,6 +1,7 @@
 import React from "react";
 import { Badge } from "@/common/components/ui/badge";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Pencil, Trash2 } from "lucide-react";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { createColumn, Column } from "@/common/components/ui/data-table";
@@ -61,7 +62,7 @@ export function createMortalityColumns({
         <div className="flex items-center justify-end gap-2">
           {!isBatchClosed ? (
             <>
-              <Button
+              <WriteButton
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0 hover:bg-blue-50 hover:border-blue-300"
@@ -69,8 +70,8 @@ export function createMortalityColumns({
                 disabled={updateMortalityMutation.isPending}
               >
                 <Pencil className="h-4 w-4" />
-              </Button>
-              <Button
+              </WriteButton>
+              <WriteButton
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0 hover:bg-red-50 hover:border-red-300"
@@ -78,7 +79,7 @@ export function createMortalityColumns({
                 disabled={deleteMortalityMutation.isPending}
               >
                 <Trash2 className="h-4 w-4" />
-              </Button>
+              </WriteButton>
             </>
           ) : (
             <Badge

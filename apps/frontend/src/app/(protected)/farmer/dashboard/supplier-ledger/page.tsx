@@ -18,6 +18,8 @@ import {
   Eye,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
@@ -107,6 +109,7 @@ function getCategoryBadgeColor(category: string | null | undefined) {
 }
 
 export default function SupplierLedgerPage() {
+  const isViewOnly = useIsViewOnly();
   const { t } = useI18n();
   const { isEnabled: isSelfFeedEnabled } = useAccountFeature(
     ACCOUNT_FEATURE_KEYS.SELF_FEED_PRODUCTION
@@ -495,6 +498,7 @@ export default function SupplierLedgerPage() {
   }
 
   async function handlePasswordConfirm() {
+    if (isViewOnly) return;
     if (!activeSupplierId || selectedIds.size === 0 || !passwordForm.password)
       return;
 
@@ -537,6 +541,7 @@ export default function SupplierLedgerPage() {
 
   async function handleAddSupplier(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     const name = newSupplier.name.trim();
     const contact = newSupplier.contact.trim();
     if (!name || !contact) return;
@@ -589,6 +594,7 @@ export default function SupplierLedgerPage() {
 
   async function handleAddEntry(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (isPurchaseBillEnabled && isPurchaseBillUploading) {
       toast.error(t("farmer.supplierLedger.addEntry.waitForBillUpload"));
       return;
@@ -658,6 +664,7 @@ export default function SupplierLedgerPage() {
 
   async function handleAddPayment(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!paymentForm.amount || !activeSupplierId) return;
 
     const paymentAmount = Number(paymentForm.amount);
@@ -701,14 +708,14 @@ export default function SupplierLedgerPage() {
 
         <div className="flex flex-wrap gap-2 items-center">
           <BusinessDownloadDialog title="suppliers" fileName="farmer-suppliers" getData={downloadSuppliers} hasDateFilter={false} />
-          <Button
+          <WriteButton
             size="sm"
             className="text-xs md:text-sm h-9"
             onClick={() => setIsAddSupplierOpen(true)}
           >
             <Plus className="mr-2 h-4 w-4" />
             {t("farmer.supplierLedger.addSupplierButton")}
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -819,9 +826,10 @@ export default function SupplierLedgerPage() {
           >
             {t("farmer.supplierLedger.deleteSupplier.cancel")}
           </Button>
-          <Button
+          <WriteButton
             className="bg-red-600 hover:bg-red-700 text-white"
             onClick={async () => {
+              if (isViewOnly) return;
               if (!activeSupplierId) return;
               const idToDelete = activeSupplierId;
               try {
@@ -852,7 +860,7 @@ export default function SupplierLedgerPage() {
             ) : (
               t("farmer.supplierLedger.deleteSupplier.delete")
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -874,7 +882,7 @@ export default function SupplierLedgerPage() {
           >
             {t("farmer.supplierLedger.confirmDeleteEntries.cancel")}
           </Button>
-          <Button
+          <WriteButton
             className="bg-red-600 hover:bg-red-700 text-white"
             onClick={confirmDeleteSelected}
             disabled={deleteTxn.isPending}
@@ -886,7 +894,7 @@ export default function SupplierLedgerPage() {
             ) : (
               t("farmer.supplierLedger.confirmDeleteEntries.delete")
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -932,7 +940,7 @@ export default function SupplierLedgerPage() {
           >
             {t("farmer.supplierLedger.confirmPassword.cancel")}
           </Button>
-          <Button
+          <WriteButton
             className="bg-red-600 hover:bg-red-700 text-white"
             onClick={handlePasswordConfirm}
             disabled={!passwordForm.password || deleteTxn.isPending}
@@ -944,7 +952,7 @@ export default function SupplierLedgerPage() {
             ) : (
               t("farmer.supplierLedger.confirmPassword.confirm")
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1065,7 +1073,7 @@ export default function SupplierLedgerPage() {
             >
               {t("farmer.supplierLedger.addSupplier.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-primary hover:bg-primary/90"
               disabled={createDealerMutation.isPending}
@@ -1078,7 +1086,7 @@ export default function SupplierLedgerPage() {
               ) : (
                 t("farmer.supplierLedger.addSupplier.add")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>
@@ -1356,7 +1364,7 @@ export default function SupplierLedgerPage() {
             >
               {t("farmer.supplierLedger.addEntry.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-primary hover:bg-primary/90"
               disabled={
@@ -1375,7 +1383,7 @@ export default function SupplierLedgerPage() {
               ) : (
                 t("farmer.supplierLedger.addEntry.save")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>
@@ -1475,7 +1483,7 @@ export default function SupplierLedgerPage() {
             >
               {t("farmer.supplierLedger.recordPayment.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-green-600 hover:bg-green-700"
               disabled={addTransactionMutation.isPending}
@@ -1488,7 +1496,7 @@ export default function SupplierLedgerPage() {
               ) : (
                 t("farmer.supplierLedger.recordPayment.record")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>
@@ -1535,7 +1543,7 @@ export default function SupplierLedgerPage() {
                   <span>{supplier.name}</span>
                 </Button>
               ))}
-              <Button
+              <WriteButton
                 variant="outline"
                 size="sm"
                 className="text-xs md:text-sm whitespace-nowrap"
@@ -1544,7 +1552,7 @@ export default function SupplierLedgerPage() {
                 <Plus className="mr-1 h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("farmer.supplierLedger.addSupplierButton")}</span>
                 <span className="sm:hidden">{t("farmer.supplierLedger.addShort")}</span>
-              </Button>
+              </WriteButton>
             </div>
           </div>
 
@@ -1558,13 +1566,13 @@ export default function SupplierLedgerPage() {
                 <p className="text-sm text-muted-foreground mb-3">
                   {t("farmer.supplierLedger.noSuppliersHelp")}
                 </p>
-                <Button
+                <WriteButton
                   size="sm"
                   onClick={() => setIsAddSupplierOpen(true)}
                 >
                   <Plus className="mr-1 h-3.5 w-3.5" />
                   {t("farmer.supplierLedger.addSupplierButton")}
-                </Button>
+                </WriteButton>
               </CardContent>
             </Card>
           ) : activeSupplierId ? (
@@ -1588,7 +1596,7 @@ export default function SupplierLedgerPage() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {activeSupplierId && !isDeleteMode && canDeleteSupplier && (
-                      <Button
+                      <WriteButton
                         variant="outline"
                         size="sm"
                         className="text-red-600 border-red-200 hover:bg-red-50 h-7 text-xs"
@@ -1598,7 +1606,7 @@ export default function SupplierLedgerPage() {
                         <span className="hidden sm:inline sm:ml-1">
                           {t("farmer.supplierLedger.delete")}
                         </span>
-                      </Button>
+                      </WriteButton>
                     )}
                     {isDeleteMode ? (
                       <>
@@ -1610,7 +1618,7 @@ export default function SupplierLedgerPage() {
                         >
                           <X className="h-3 w-3 mr-1" /> {t("farmer.supplierLedger.confirmDeleteEntries.cancel")}
                         </Button>
-                        <Button
+                        <WriteButton
                           className="bg-red-600 hover:bg-red-700 text-white h-7 text-xs"
                           size="sm"
                           disabled={
@@ -1620,7 +1628,7 @@ export default function SupplierLedgerPage() {
                         >
                           <Trash2 className="h-3 w-3 mr-1" />
                           {selectedIds.size}
-                        </Button>
+                        </WriteButton>
                       </>
                     ) : (
                       <>
@@ -1641,7 +1649,7 @@ export default function SupplierLedgerPage() {
                           </span>
                         </Button>
                         {canDeleteSupplier && (
-                          <Button
+                          <WriteButton
                             variant="outline"
                             size="sm"
                             className="h-7 text-xs"
@@ -1652,9 +1660,9 @@ export default function SupplierLedgerPage() {
                             <span className="hidden sm:inline sm:ml-1">
                               {t("farmer.supplierLedger.entries")}
                             </span>
-                          </Button>
+                          </WriteButton>
                         )}
-                        <Button
+                        <WriteButton
                           variant="outline"
                           size="sm"
                           className="h-7 text-xs border-green-200 text-green-700 hover:bg-green-50"
@@ -1663,8 +1671,8 @@ export default function SupplierLedgerPage() {
                         >
                           <DollarSign className="h-3 w-3 mr-1" />
                           <span className="hidden sm:inline">{t("farmer.supplierLedger.pay")}</span>
-                        </Button>
-                        <Button
+                        </WriteButton>
+                        <WriteButton
                           className="bg-primary hover:bg-primary/90 h-7 text-xs"
                           size="sm"
                           onClick={() => setIsAddEntryOpen(true)}
@@ -1673,7 +1681,7 @@ export default function SupplierLedgerPage() {
                           <Plus className="h-3 w-3 mr-1" />
                           <span className="hidden sm:inline">{t("farmer.supplierLedger.addEntryButton")}</span>
                           <span className="sm:hidden">{t("farmer.supplierLedger.addShort")}</span>
-                        </Button>
+                        </WriteButton>
                       </>
                     )}
                   </div>
@@ -1791,13 +1799,13 @@ export default function SupplierLedgerPage() {
                 <p className="text-sm text-muted-foreground mb-3">
                   {t("farmer.supplierLedger.createSupplierToStart")}
                 </p>
-                <Button
+                <WriteButton
                   size="sm"
                   onClick={() => setIsAddSupplierOpen(true)}
                 >
                   <Plus className="mr-1 h-3.5 w-3.5" />
                   {t("farmer.supplierLedger.addSupplierButton")}
-                </Button>
+                </WriteButton>
               </CardContent>
             </Card>
           )}

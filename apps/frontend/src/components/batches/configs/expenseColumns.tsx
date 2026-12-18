@@ -1,6 +1,7 @@
 import React from "react";
 import { Badge } from "@/common/components/ui/badge";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Trash2 } from "lucide-react";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { createColumn, Column } from "@/common/components/ui/data-table";
@@ -101,14 +102,14 @@ export function createExpenseColumns({
                 <Trash2 className="h-4 w-4" />
               </Button>
             ) : (
-              <Button
+              <WriteButton
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0 cursor-pointer hover:bg-red-50 hover:border-red-300"
                 onClick={() => onDeleteClick(row)}
               >
                 <Trash2 className="h-4 w-4" />
-              </Button>
+              </WriteButton>
             )
           ) : (
             <Badge

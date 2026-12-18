@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Factory, Plus, Undo2 } from "lucide-react";
 import { Badge } from "@/common/components/ui/badge";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { Input } from "@/common/components/ui/input";
@@ -85,12 +86,12 @@ export function MaterialProductionList({
             </p>
           </div>
         </div>
-        <Button asChild>
+        <WriteButton asChild>
           <Link href={newHref}>
             <Plus className="mr-1 h-4 w-4" />
             {t("production.list.add")}
           </Link>
-        </Button>
+        </WriteButton>
       </div>
 
       <Input
@@ -281,7 +282,7 @@ export function MaterialProductionList({
           )}
         </ModalContent>
         <ModalFooter>
-          <Button
+          <WriteButton
             variant="outline"
             size="sm"
             className="mr-auto border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
@@ -292,7 +293,7 @@ export function MaterialProductionList({
           >
             <Undo2 className="mr-1 h-4 w-4" />
             {t("production.details.undo")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -308,7 +309,7 @@ export function MaterialProductionList({
           <Button variant="outline" onClick={() => setDeleteRun(null)}>
             {t("production.undo.cancel")}
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             disabled={isRemoving}
             onClick={async () => {
@@ -323,7 +324,7 @@ export function MaterialProductionList({
             }}
           >
             {isRemoving ? t("production.undo.working") : t("production.undo.confirm")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </div>

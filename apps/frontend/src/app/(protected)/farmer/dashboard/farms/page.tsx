@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { FarmFormModal } from "@/components/farms/FarmFormModal";
 import { useGetUserFarms, type FarmListRow } from "@/fetchers/farms/farmQueries";
@@ -37,10 +38,10 @@ export default function FarmsPage() {
           <h1 className="text-2xl font-bold">{t("farmer.farms.list.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("farmer.farms.list.subtitle")}</p>
         </div>
-        <Button onClick={() => setAddOpen(true)}>
+        <WriteButton onClick={() => setAddOpen(true)}>
           <Plus className="mr-1.5 h-4 w-4" />
           {t("farmer.farms.list.addFarm")}
-        </Button>
+        </WriteButton>
       </div>
 
       {isLoading ? (
@@ -61,10 +62,10 @@ export default function FarmsPage() {
             <Building2 className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="font-medium">{t("farmer.farms.list.emptyTitle")}</p>
             <p className="text-sm text-muted-foreground">{t("farmer.farms.list.emptyBody")}</p>
-            <Button onClick={() => setAddOpen(true)}>
+            <WriteButton onClick={() => setAddOpen(true)}>
               <Plus className="mr-1.5 h-4 w-4" />
               {t("farmer.farms.list.addFarm")}
-            </Button>
+            </WriteButton>
           </CardContent>
         </Card>
       ) : (

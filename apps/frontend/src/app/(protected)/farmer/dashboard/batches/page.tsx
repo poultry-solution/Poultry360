@@ -20,6 +20,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { Input } from "@/common/components/ui/input";
@@ -51,6 +53,7 @@ import { StatTile } from "@/components/dashboard/StatsCards";
 export default function BatchesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
 
   // Fetch farms for the form
   const { data: farmsResponse, isLoading: farmsLoading } = useGetFarms("all");
@@ -151,6 +154,7 @@ export default function BatchesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     const startDate = formData.startDate
       ? new Date(formData.startDate).toISOString()
@@ -421,7 +425,7 @@ export default function BatchesPage() {
             {t("farmer.batches.subtitle")}
           </p>
         </div>
-        <Button
+        <WriteButton
           variant="outline"
           className="border-green-200 hover:bg-green-50 hover:text-green-700 w-full sm:w-auto"
           onClick={() => setIsModalOpen(true)}
@@ -429,7 +433,7 @@ export default function BatchesPage() {
         >
           <Plus className="mr-2 h-4 w-4" />
           {t("farmer.batches.newBatch")}
-        </Button>
+        </WriteButton>
       </div>
 
       {/* Loading State */}
@@ -583,10 +587,10 @@ export default function BatchesPage() {
                 <Layers className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">{t("farmer.batches.emptyTitle")}</h3>
                 <p className="text-muted-foreground mb-4">{t("farmer.batches.emptyHelp")}</p>
-                <Button onClick={() => setIsModalOpen(true)}>
+                <WriteButton onClick={() => setIsModalOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   {t("farmer.batches.createBatch")}
-                </Button>
+                </WriteButton>
               </div>
             ) : (
               <DataTable
@@ -888,7 +892,7 @@ export default function BatchesPage() {
             <Button type="button" variant="outline" onClick={handleClose}>
               {t("farmer.batches.modal.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-primary hover:bg-primary/90"
               disabled={createBatchMutation.isPending}
@@ -901,7 +905,7 @@ export default function BatchesPage() {
               ) : (
                 t("farmer.batches.createBatch")
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>

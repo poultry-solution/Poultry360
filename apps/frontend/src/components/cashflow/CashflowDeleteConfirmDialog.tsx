@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import {
   Dialog,
   DialogContent,
@@ -76,9 +77,9 @@ export function CashflowDeleteConfirmDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" variant="destructive" disabled={!password || submitting}>
+            <WriteButton type="submit" variant="destructive" disabled={!password || submitting}>
               {submitting ? "Deleting..." : confirmLabel}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </form>
       </DialogContent>

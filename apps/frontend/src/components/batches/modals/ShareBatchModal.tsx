@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Link2, Loader2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import {
@@ -163,10 +164,10 @@ export function ShareBatchModal({ isOpen, onClose, batchId, batchName }: ShareBa
                   <span className="block text-xs text-muted-foreground">{t("batchShare.modal.showNotesHint")}</span>
                 </span>
               </label>
-              <Button onClick={create} disabled={createLink.isPending}>
+              <WriteButton onClick={create} disabled={createLink.isPending}>
                 {createLink.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Link2 className="mr-1.5 h-4 w-4" />}
                 {t("batchShare.modal.create")}
-              </Button>
+              </WriteButton>
             </div>
           )}
 
@@ -201,7 +202,7 @@ export function ShareBatchModal({ isOpen, onClose, batchId, batchName }: ShareBa
                           </>
                         )}
                       </div>
-                      <Button
+                      <WriteButton
                         size="sm"
                         variant="outline"
                         className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
@@ -209,7 +210,7 @@ export function ShareBatchModal({ isOpen, onClose, batchId, batchName }: ShareBa
                         onClick={() => revoke(link)}
                       >
                         {t("batchShare.modal.turnOff")}
-                      </Button>
+                      </WriteButton>
                     </div>
                     {shareButtons(link)}
                   </li>

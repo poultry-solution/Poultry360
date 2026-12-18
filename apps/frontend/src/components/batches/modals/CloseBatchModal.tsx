@@ -2,6 +2,7 @@
 
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Label } from "@/common/components/ui/label";
 import { Loader2, CheckCircle } from "lucide-react";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -188,7 +189,7 @@ export function CloseBatchModal({
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             type="submit"
             className="bg-orange-600 hover:bg-orange-700"
             disabled={isPending}
@@ -204,7 +205,7 @@ export function CloseBatchModal({
                 Close Batch
               </>
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </form>
     </Modal>

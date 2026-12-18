@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Pencil, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/common/components/ui/tabs";
 import { DateDisplay } from "@/common/components/ui/date-display";
@@ -32,6 +34,7 @@ const LEDGER_PAGE_LIMIT = 10;
 
 export default function PartyDetailsPage() {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const router = useRouter();
   const params = useParams();
   const partyId = params.partyId as string;
@@ -71,6 +74,7 @@ export default function PartyDetailsPage() {
     : [];
 
   const openEditOpening = () => {
+    if (isViewOnly) return;
     const amt = Number(openingSnapshot?.amount ?? 0);
     setOpeningDirection(amt < 0 ? "ADVANCE" : "OWED");
     setOpeningAmount(String(Math.abs(amt || 0)));
@@ -79,6 +83,7 @@ export default function PartyDetailsPage() {
   };
 
   const saveOpening = async () => {
+    if (isViewOnly) return;
     const amt = Number(openingAmount || 0);
     if (!Number.isFinite(amt) || amt < 0) {
       toast.error("Opening balance must be a non-negative number");
@@ -430,7 +435,7 @@ export default function PartyDetailsPage() {
             <Button variant="outline" onClick={() => setIsEditOpeningOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={saveOpening} disabled={setOpeningBalance.isPending}>
+            <WriteButton onClick={saveOpening} disabled={setOpeningBalance.isPending}>
               {setOpeningBalance.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -439,7 +444,7 @@ export default function PartyDetailsPage() {
               ) : (
                 "Save"
               )}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

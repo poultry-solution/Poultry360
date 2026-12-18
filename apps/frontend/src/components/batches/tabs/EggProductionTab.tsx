@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Plus, Loader2, PlusCircle, ChevronLeft, ChevronRight } from "lucide-react";
@@ -26,6 +28,7 @@ interface EggProductionTabProps {
 }
 
 export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabProps) {
+  const isViewOnly = useIsViewOnly();
   // 10 rows a page, newest first, paged on the server. The totals row comes from the
   // server too and always counts every record, not only this page.
   const PAGE_SIZE = 10;
@@ -59,6 +62,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     setFormError("");
     const counts: Record<string, number> = {};
     let total = 0;
@@ -85,6 +89,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
 
   const handleAddType = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     setAddTypeError("");
     const name = newTypeName.trim();
     const code = (newTypeCode.trim() || name.toUpperCase().replace(/\s+/g, "_")).toUpperCase().replace(/\s+/g, "_");
@@ -103,6 +108,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
   };
 
   const handleDelete = async (recordId: string) => {
+    if (isViewOnly) return;
     if (!confirm("Remove this production record? Egg inventory will be reduced.")) return;
     setDeleteError("");
     try {
@@ -141,7 +147,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
           </CardDescription>
         </div>
         {!isBatchClosed && (
-          <Button
+          <WriteButton
             type="button"
             variant="outline"
             size="sm"
@@ -149,7 +155,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
           >
             <PlusCircle className="h-4 w-4 mr-2" />
             Add type
-          </Button>
+          </WriteButton>
         )}
       </CardHeader>
       <CardContent className="space-y-6">
@@ -182,24 +188,24 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
               ))}
             </div>
             {formError && <p className="text-sm text-red-600">{formError}</p>}
-            <Button type="submit" disabled={createMutation.isPending}>
+            <WriteButton type="submit" disabled={createMutation.isPending}>
               {createMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : (
                 <Plus className="h-4 w-4 mr-2" />
               )}
               Add record
-            </Button>
+            </WriteButton>
           </form>
         )}
 
         {!isBatchClosed && eggTypes.length === 0 && (
           <div className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">
             <p className="mb-2">No egg types yet. Add at least one type to record production.</p>
-            <Button type="button" variant="outline" onClick={() => setIsAddTypeOpen(true)}>
+            <WriteButton type="button" variant="outline" onClick={() => setIsAddTypeOpen(true)}>
               <PlusCircle className="h-4 w-4 mr-2" />
               Add type
-            </Button>
+            </WriteButton>
           </div>
         )}
 
@@ -251,7 +257,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
                       </td>
                       {!isBatchClosed && (
                         <td className="px-4 py-2 text-right">
-                          <Button
+                          <WriteButton
                             type="button"
                             variant="ghost"
                             size="sm"
@@ -260,7 +266,7 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
                             disabled={deleteMutation.isPending}
                           >
                             Remove
-                          </Button>
+                          </WriteButton>
                         </td>
                       )}
                     </tr>
@@ -356,12 +362,12 @@ export function EggProductionTab({ batchId, isBatchClosed }: EggProductionTabPro
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={createTypeMutation.isPending}>
+            <WriteButton type="submit" disabled={createTypeMutation.isPending}>
               {createTypeMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
               Add type
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>

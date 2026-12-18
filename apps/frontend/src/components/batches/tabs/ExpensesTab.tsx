@@ -3,6 +3,7 @@
 import React from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Badge } from "@/common/components/ui/badge";
 import { Plus, Loader2, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { DataTable } from "@/common/components/ui/data-table";
@@ -97,13 +98,13 @@ export function ExpensesTab({
             </Select>
           </div>
           {!isBatchClosed ? (
-            <Button
+            <WriteButton
               className="bg-primary hover:bg-primary/90 shrink-0 w-full sm:w-auto"
               onClick={openNewExpense}
             >
               <Plus className="h-4 w-4 mr-2" />
               Add Expense
-            </Button>
+            </WriteButton>
           ) : (
             <Badge variant="secondary" className="bg-gray-100 text-gray-600 shrink-0 w-full sm:w-auto justify-center">
               Batch Closed - No New Entries

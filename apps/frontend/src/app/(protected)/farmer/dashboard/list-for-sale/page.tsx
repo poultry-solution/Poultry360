@@ -13,6 +13,8 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Tag, Plus, Pencil, Trash2, Archive, ArchiveRestore, Loader2, MapPin, LocateFixed, X } from "lucide-react";
 import {
@@ -114,6 +116,7 @@ export default function ListForSalePage() {
 function ListForSaleContent() {
   const { t } = useI18n();
   const { user } = useAuth();
+  const isViewOnly = useIsViewOnly();
   const companyName = user?.companyName ?? "";
 
   const [filterStatus, setFilterStatus] = useState<"ALL" | "ACTIVE" | "ARCHIVED">("ACTIVE");
@@ -277,6 +280,7 @@ function ListForSaleContent() {
   };
 
   const handleSubmit = async () => {
+    if (isViewOnly) return;
     const category = form.category;
     const availability = buildListingAvailabilityBounds(
       form.availabilityFrom,
@@ -323,6 +327,7 @@ function ListForSaleContent() {
   };
 
   const handleDelete = async (id: string) => {
+    if (isViewOnly) return;
     await deleteMutation.mutateAsync(id);
     setDeleteConfirmId(null);
   };
@@ -356,10 +361,10 @@ function ListForSaleContent() {
             {t("farmerListForSale.pageSubtitle")}
           </p>
         </div>
-        <Button onClick={openAdd}>
+        <WriteButton onClick={openAdd}>
           <Plus className="h-4 w-4 mr-2" />
           {t("farmerListForSale.addListing")}
-        </Button>
+        </WriteButton>
       </div>
 
       <div className="flex gap-2">
@@ -420,29 +425,29 @@ function ListForSaleContent() {
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => openEdit(item)} title={t("farmerListForSale.edit")}>
+                    <WriteButton variant="ghost" size="icon" onClick={() => openEdit(item)} title={t("farmerListForSale.edit")}>
                       <Pencil className="h-4 w-4" />
-                    </Button>
+                    </WriteButton>
                     {item.status === "ACTIVE" ? (
-                      <Button
+                      <WriteButton
                         variant="ghost"
                         size="icon"
                         onClick={() => archiveMutation.mutate(item.id)}
                         title={t("farmerListForSale.archive")}
                       >
                         <Archive className="h-4 w-4" />
-                      </Button>
+                      </WriteButton>
                     ) : (
-                      <Button
+                      <WriteButton
                         variant="ghost"
                         size="icon"
                         onClick={() => unarchiveMutation.mutate(item.id)}
                         title={t("farmerListForSale.unarchive")}
                       >
                         <ArchiveRestore className="h-4 w-4" />
-                      </Button>
+                      </WriteButton>
                     )}
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="icon"
                       className="text-destructive"
@@ -450,7 +455,7 @@ function ListForSaleContent() {
                       title={t("farmerListForSale.delete")}
                     >
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </WriteButton>
                   </div>
                 </div>
               ))}
@@ -784,7 +789,7 @@ function ListForSaleContent() {
           <Button variant="outline" onClick={closeModal}>
             {t("farmerListForSale.cancel")}
           </Button>
-          <Button
+          <WriteButton
             disabled={!canSubmit || createMutation.isPending || updateMutation.isPending}
             onClick={handleSubmit}
           >
@@ -792,7 +797,7 @@ function ListForSaleContent() {
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             )}
             {editingId ? t("farmerListForSale.saveChanges") : t("farmerListForSale.createListing")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -809,7 +814,7 @@ function ListForSaleContent() {
           <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>
             {t("farmerListForSale.cancel")}
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             className="bg-destructive text-red hover:bg-destructive/90 hover:text-red cursor-pointer"
             disabled={deleteMutation.isPending}
@@ -817,7 +822,7 @@ function ListForSaleContent() {
           >
             {deleteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {t("farmerListForSale.delete")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </div>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -481,7 +482,7 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
               {tr("cancel")}
             </Button>
-            <Button type="submit" disabled={saving}>
+            <WriteButton type="submit" disabled={saving}>
               {saving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -490,7 +491,7 @@ export function ReminderFormDialog({ module, open, onOpenChange, reminder, defau
               ) : (
                 tr("save")
               )}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </form>
       </DialogContent>

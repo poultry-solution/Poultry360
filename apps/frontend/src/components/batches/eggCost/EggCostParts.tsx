@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, Bird, Egg, HandCoins, Loader2, Percent, Scale, Settings2, Tag, TrendingUp, Wheat } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { StatTile } from "@/components/dashboard/StatsCards";
@@ -406,10 +407,10 @@ export function EggCostSettings({ batchId, view }: { batchId: string; view: OkVi
           <b>{rupeesWhole(settings.expectedSpentBirdValue)}</b>
           {view.closed ? <span className="text-gray-500"> · Closed: final numbers use real sales</span> : null}
         </p>
-        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <WriteButton size="sm" variant="outline" onClick={() => setOpen(true)}>
           <Settings2 className="mr-1.5 h-4 w-4" />
           Change
-        </Button>
+        </WriteButton>
       </div>
       {view.warnings.length > 0 ? (
         <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
@@ -443,10 +444,10 @@ export function EggCostSettings({ batchId, view }: { batchId: string; view: OkVi
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={save.isPending}>
+          <WriteButton onClick={submit} disabled={save.isPending}>
             {save.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
             Save
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </>

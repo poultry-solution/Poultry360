@@ -2,6 +2,7 @@
 
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Loader2 } from "lucide-react";
@@ -219,7 +220,7 @@ export function MortalityModal({
           >
             {t("common.cancel")}
           </Button>
-          <Button
+          <WriteButton
             type="submit"
             className="bg-red-600 hover:bg-red-700 text-white"
             disabled={isPending}
@@ -232,7 +233,7 @@ export function MortalityModal({
             ) : (
               t("common.save")
             )}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </form>
     </Modal>

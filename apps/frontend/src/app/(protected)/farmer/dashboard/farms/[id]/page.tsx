@@ -20,6 +20,8 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/common/components/ui/badge";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { Input } from "@/common/components/ui/input";
@@ -164,11 +166,11 @@ export default function FarmDetailPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+          <WriteButton variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             <Pencil className="mr-1.5 h-4 w-4" />
             {t("farmer.farms.detail.edit")}
-          </Button>
-          <Button
+          </WriteButton>
+          <WriteButton
             variant="outline"
             size="sm"
             className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
@@ -176,7 +178,7 @@ export default function FarmDetailPage() {
           >
             <Trash2 className="mr-1.5 h-4 w-4" />
             {t("farmer.farms.detail.delete")}
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -254,10 +256,10 @@ export default function FarmDetailPage() {
             <h2 className="text-base font-semibold">
               {t("farmer.farms.detail.batchesTitle")}
             </h2>
-            <Button size="sm" onClick={addBatch}>
+            <WriteButton size="sm" onClick={addBatch}>
               <Plus className="mr-1.5 h-4 w-4" />
               {t("farmer.farms.detail.addBatch")}
-            </Button>
+            </WriteButton>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {(
@@ -306,10 +308,10 @@ export default function FarmDetailPage() {
               <p className="text-sm text-muted-foreground">
                 {t("farmer.farms.detail.noBatches")}
               </p>
-              <Button size="sm" onClick={addBatch}>
+              <WriteButton size="sm" onClick={addBatch}>
                 <Plus className="mr-1.5 h-4 w-4" />
                 {t("farmer.farms.detail.addBatch")}
-              </Button>
+              </WriteButton>
             </div>
           ) : rows.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -493,6 +495,7 @@ function DeleteFarmModal({
   onDeleted: () => void;
 }) {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const deleteFarm = useDeleteFarm();
   const [password, setPassword] = useState("");
 
@@ -503,6 +506,7 @@ function DeleteFarmModal({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isViewOnly) return;
     if (!password || deleteFarm.isPending) return;
     try {
       await deleteFarm.mutateAsync({ id: farmId, password });
@@ -547,7 +551,7 @@ function DeleteFarmModal({
             <Button type="button" variant="outline" onClick={close}>
               {t("farmer.farms.delete.cancel")}
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               variant="destructive"
               disabled={!password || deleteFarm.isPending}
@@ -556,7 +560,7 @@ function DeleteFarmModal({
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
               )}
               {t("farmer.farms.delete.confirm")}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       ) : (

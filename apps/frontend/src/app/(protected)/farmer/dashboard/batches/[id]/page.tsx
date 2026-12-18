@@ -15,6 +15,8 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import {
   Layers,
@@ -161,6 +163,7 @@ export default function BatchDetailPage() {
   const params = useParams<{ id: string }>();
   const batchId = params?.id;
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
 
   // Always call hooks with consistent parameters to avoid "hooks called conditionally" error
   // Even if batchId is empty, hooks will be disabled via `enabled: false` option
@@ -425,6 +428,7 @@ export default function BatchDetailPage() {
   }
   async function submitWeight(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!validateWeight()) return;
     try {
       const dateOnly = weightForm.date.includes("T")
@@ -452,6 +456,7 @@ export default function BatchDetailPage() {
   }
 
   async function confirmDeleteWeight() {
+    if (isViewOnly) return;
     if (!weightToDelete) return;
 
     try {
@@ -509,6 +514,7 @@ export default function BatchDetailPage() {
 
   async function submitCloseBatch(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
 
     if (!validateCloseBatch()) return;
 
@@ -762,6 +768,7 @@ export default function BatchDetailPage() {
     setIsExpenseModalOpen(true);
   }
   async function deleteExpense(id: string) {
+    if (isViewOnly) return;
     try {
       await deleteExpenseMutation.mutateAsync(id);
       flash("success", "Expense deleted successfully");
@@ -877,6 +884,7 @@ export default function BatchDetailPage() {
   }
   async function submitExpense(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!validateExpense()) {
       flash("error", "Please fill all required fields");
       return;
@@ -1208,6 +1216,7 @@ export default function BatchDetailPage() {
   }
   async function submitSale(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
 
     if (!validateSale()) return;
 
@@ -1386,6 +1395,7 @@ export default function BatchDetailPage() {
   }
 
   async function deleteMortality(id: string) {
+    if (isViewOnly) return;
     try {
       await deleteMortalityMutation.mutateAsync(id);
       flash("success", "Mortality record deleted successfully");
@@ -1413,6 +1423,7 @@ export default function BatchDetailPage() {
 
   async function submitMortality(e: React.FormEvent) {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!validateMortality()) return;
 
     try {
@@ -1579,7 +1590,7 @@ export default function BatchDetailPage() {
           <span>{t("batchShare.shareButton")}</span>
         </Button>
         {batch.status === "ACTIVE" && (
-          <Button
+          <WriteButton
             variant="outline"
             className="text-orange-600 border-orange-200 hover:bg-orange-50 text-xs sm:text-sm"
             onClick={openCloseBatchModal}
@@ -1596,15 +1607,15 @@ export default function BatchDetailPage() {
                 <span>Close Batch</span>
               </>
             )}
-          </Button>
+          </WriteButton>
         )}
-        <Button
+        <WriteButton
           variant="outline"
           className="text-red-600 border-red-200 hover:bg-red-50 text-xs sm:text-sm"
           onClick={() => setIsDeleteModalOpen(true)}
         >
           <Trash2 className="h-4 w-4 mr-1.5 sm:mr-2 shrink-0" /> <span>Delete Batch</span>
-        </Button>
+        </WriteButton>
       </div>
 
       {/* Prompt to close when batch is active but birds are 0 */}
@@ -1872,6 +1883,7 @@ export default function BatchDetailPage() {
         deletePassword={deletePassword}
         setDeletePassword={setDeletePassword}
         onDelete={async () => {
+          if (isViewOnly) return;
           if (!batchId) return;
           setIsBatchDeleting(true);
           try {
@@ -1951,7 +1963,8 @@ export default function BatchDetailPage() {
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); handleConfirmDeleteExpense(); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteExpenseMutation.isPending}
+              disabled={deleteExpenseMutation.isPending || isViewOnly}
+              title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
             >
               {deleteExpenseMutation.isPending ? "Deleting..." : "Delete"}
             </AlertDialogAction>
@@ -1989,7 +2002,8 @@ export default function BatchDetailPage() {
                 confirmDeleteWeight();
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteWeightMutation.isPending}
+              disabled={deleteWeightMutation.isPending || isViewOnly}
+              title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
             >
               {deleteWeightMutation.isPending ? "Deleting..." : "Delete"}
             </AlertDialogAction>
@@ -2496,7 +2510,7 @@ export default function BatchDetailPage() {
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               type="submit"
               className="bg-primary hover:bg-primary/90"
               disabled={isCreating}
@@ -2509,7 +2523,7 @@ export default function BatchDetailPage() {
               ) : (
                 "Save"
               )}
-            </Button>
+            </WriteButton>
           </ModalFooter>
         </form>
       </Modal>
