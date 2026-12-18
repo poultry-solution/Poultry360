@@ -7,6 +7,7 @@ export interface StaffAccessUser {
   name: string;
   phone: string;
   isActive: boolean;
+  isViewOnly: boolean;
   permissions: StaffPermission[];
   mustChangePassword?: boolean;
   createdAt: string;
@@ -25,7 +26,7 @@ export function useStaffAccessUsers(options?: { enabled?: boolean }) {
 export function useCreateStaffAccessUser() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { name: string; phone: string; password: string; permissions: StaffPermission[] }) =>
+    mutationFn: async (input: { name: string; phone: string; password: string; permissions: StaffPermission[]; isViewOnly?: boolean }) =>
       (await axiosInstance.post("/staff-auth/users", input)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: staffAccessQueryKey }),
   });

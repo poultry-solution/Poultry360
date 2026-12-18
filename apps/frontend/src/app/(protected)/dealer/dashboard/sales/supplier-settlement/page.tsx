@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Building2, Package, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
@@ -29,6 +31,7 @@ type SettlementItem = {
 
 export default function SupplierSettlementSalePage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const feature = useAccountFeature(ACCOUNT_FEATURE_KEYS.DEALER_SUPPLIER_SETTLEMENT_SALES);
   const { data: companies = [], isLoading: companiesLoading } = useGetManualCompanies({ archived: false });
   const productSelect = useSearchableDealerProductSelect();
@@ -85,6 +88,7 @@ export default function SupplierSettlementSalePage() {
   };
 
   const submit = async () => {
+    if (isViewOnly) return;
     if (!manualCompanyId) {
       toast.error("Select the Manual Company supplier");
       return;
@@ -210,9 +214,9 @@ export default function SupplierSettlementSalePage() {
                         <Label htmlFor={`settlement-rate-${index}`}>Rate</Label>
                         <Input id={`settlement-rate-${index}`} type="number" min="0.01" step="0.01" value={item.unitPrice} onChange={(event) => updateItem(index, "unitPrice", event.target.value)} />
                       </div>
-                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${item.productName}`}>
+                      <WriteButton variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${item.productName}`}>
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </WriteButton>
                       <div className="sm:col-span-4 text-right text-sm font-medium">Line total: रू {(item.quantity * item.unitPrice).toFixed(2)}</div>
                     </div>
                   ))}
@@ -242,9 +246,9 @@ export default function SupplierSettlementSalePage() {
             <div className="flex justify-between text-sm"><span className="text-muted-foreground">Items</span><span>{items.length}</span></div>
             <div className="flex justify-between border-t pt-3"><span className="font-medium">Settlement value</span><span className="text-xl font-bold">रू {total.toFixed(2)}</span></div>
             <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">No cash payment or customer record will be created. This amount directly reduces the selected supplier&apos;s balance.</p>
-            <Button className="w-full" onClick={submit} disabled={createSale.isPending || !manualCompanyId || items.length === 0}>
+            <WriteButton className="w-full" onClick={submit} disabled={createSale.isPending || !manualCompanyId || items.length === 0}>
               {createSale.isPending ? "Recording..." : "Record supplier settlement sale"}
-            </Button>
+            </WriteButton>
           </CardContent>
         </Card>
       </div>

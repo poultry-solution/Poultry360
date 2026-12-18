@@ -20,6 +20,8 @@ import { BS_MONTH_NAMES, formatBSLong, formatBSMonthYear } from "@/common/lib/ne
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/common/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import { Input } from "@/common/components/ui/input";
@@ -102,6 +104,7 @@ function isZeroBalance(balance: number): boolean {
 
 export default function StaffManagementPage({ owner, titlePrefix }: StaffManagementPageProps) {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const scope = `${titlePrefix}.staff`;
   const text = (key: string, fallback: string) => {
     const value = t(`${scope}.${key}`);
@@ -200,6 +203,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
     detailsStaff?.status === "ACTIVE" || detailsStaff?.status === "STOPPED";
 
   const handleCreate = async () => {
+    if (isViewOnly) return;
     const name = addForm.name.trim();
     const rate = parseFloat(addForm.rate);
     if (!name || isNaN(rate) || rate < 0 || !addForm.startDate) return;
@@ -216,6 +220,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handlePay = async () => {
+    if (isViewOnly) return;
     if (!payStaffId) return;
     const amount = parseFloat(payForm.amount);
     if (isNaN(amount) || amount <= 0 || !payForm.paidAt) return;
@@ -235,6 +240,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handleEditSalary = async () => {
+    if (isViewOnly) return;
     if (!editSalaryStaffId) return;
     const salary = parseFloat(editSalaryForm.rate);
     if (isNaN(salary) || salary < 0 || !editSalaryForm.effectiveFrom) return;
@@ -251,6 +257,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handleSaveProfile = async () => {
+    if (isViewOnly) return;
     if (!detailsStaffId || !profileForm.name.trim() || !profileForm.startDate) return;
     const day = profileForm.startDate.split("T")[0];
     await updateMutation.mutateAsync({
@@ -261,6 +268,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handleStop = async (id: string) => {
+    if (isViewOnly) return;
     const endDate = stopForm.endDate.includes("T") ? stopForm.endDate : `${stopForm.endDate}T00:00:00.000Z`;
     await stopMutation.mutateAsync({ id, endDate });
     setStopStaffId(null);
@@ -268,6 +276,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handleDeleteStaff = async () => {
+    if (isViewOnly) return;
     if (!deleteTarget || !deletePassword) return;
     try {
       await deleteStaffMutation.mutateAsync({ id: deleteTarget.id, password: deletePassword });
@@ -280,6 +289,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handleSaveRate = async () => {
+    if (isViewOnly) return;
     if (!editingRate || !detailsStaffId) return;
     const rate = parseFloat(editingRate.rate);
     if (isNaN(rate) || rate < 0 || !editingRate.effectiveFrom) return;
@@ -292,12 +302,14 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
   };
 
   const handleDeleteRate = async () => {
+    if (isViewOnly) return;
     if (!rateToDelete || !detailsStaffId) return;
     await deleteRateMutation.mutateAsync({ staffId: detailsStaffId, salaryId: rateToDelete.id });
     setRateToDelete(null);
   };
 
   const handleDeletePayment = async () => {
+    if (isViewOnly) return;
     if (!paymentToDelete) return;
     await deletePaymentMutation.mutateAsync({
       staffId: paymentToDelete.staffId,
@@ -350,10 +362,10 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{text("subtitle", "Track staff salary and payments.")}</p>
         </div>
-        <Button onClick={() => setAddOpen(true)}>
+        <WriteButton onClick={() => setAddOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
           {text("addStaff", "Add staff")}
-        </Button>
+        </WriteButton>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -462,10 +474,10 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                       Clear search
                     </Button>
                   ) : activeTab === "all" || activeTab === "active" ? (
-                    <Button size="sm" onClick={() => setAddOpen(true)}>
+                    <WriteButton size="sm" onClick={() => setAddOpen(true)}>
                       <Plus className="mr-2 h-4 w-4" />
                       {text("addStaff", "Add staff")}
-                    </Button>
+                    </WriteButton>
                   ) : null}
                 </div>
               ) : (
@@ -528,7 +540,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                         {/* Actions sit on their own row so they never wrap into the text */}
                         <div className="mt-auto flex items-center gap-1 border-t px-3 py-2">
                           {(s.status === "ACTIVE" || s.status === "STOPPED") && (
-                            <Button
+                            <WriteButton
                               variant="ghost"
                               size="sm"
                               className="h-8 text-primary"
@@ -539,10 +551,10 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                             >
                               <DollarSign className="mr-1 h-4 w-4" />
                               {text("pay", "Pay")}
-                            </Button>
+                            </WriteButton>
                           )}
                           {s.status === "ACTIVE" && (
-                            <Button
+                            <WriteButton
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0"
@@ -554,11 +566,11 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                               aria-label={text("editSalary", "Edit salary")}
                             >
                               <Pencil className="h-4 w-4" />
-                            </Button>
+                            </WriteButton>
                           )}
                           {s.status === "ACTIVE" && (
                             /* Stop halts salary accrual - it deletes nothing, so no trash icon */
-                            <Button
+                            <WriteButton
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0 text-destructive"
@@ -570,10 +582,10 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                               aria-label={text("stop", "Stop")}
                             >
                               <UserMinus className="h-4 w-4" />
-                            </Button>
+                            </WriteButton>
                           )}
                           {s.status === "STOPPED" && (
-                            <Button
+                            <WriteButton
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0"
@@ -583,10 +595,10 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                               aria-label="Restart"
                             >
                               <RotateCcw className="h-4 w-4" />
-                            </Button>
+                            </WriteButton>
                           )}
                           {canDelete && (
-                            <Button
+                            <WriteButton
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0 text-destructive"
@@ -598,7 +610,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                               aria-label="Delete"
                             >
                               <Trash2 className="h-4 w-4" />
-                            </Button>
+                            </WriteButton>
                           )}
                           <Button
                             variant="ghost"
@@ -675,13 +687,13 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           <Button variant="outline" onClick={() => setAddOpen(false)}>
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             disabled={!addForm.name.trim() || !addForm.startDate || !addForm.rate || parseFloat(addForm.rate) < 0 || createMutation.isPending}
             onClick={handleCreate}
           >
             {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text("save", "Save")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -772,13 +784,13 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           <Button variant="outline" onClick={() => setPayStaffId(null)}>
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             disabled={!payForm.amount || parseFloat(payForm.amount) <= 0 || addPaymentMutation.isPending}
             onClick={handlePay}
           >
             {addPaymentMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text("save", "Save")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -819,7 +831,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           <Button variant="outline" onClick={() => setEditSalaryStaffId(null)}>
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             disabled={
               !editSalaryForm.rate ||
               parseFloat(editSalaryForm.rate) < 0 ||
@@ -830,7 +842,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           >
             {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text("save", "Save")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -850,7 +862,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           <Button variant="outline" onClick={() => setStopStaffId(null)}>
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             className="bg-destructive text-white"
             disabled={stopMutation.isPending || !stopForm.endDate}
@@ -858,7 +870,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           >
             {stopMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {text("stop", "Stop")}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -913,14 +925,14 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           >
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             disabled={deleteStaffMutation.isPending || !deletePassword}
             onClick={handleDeleteStaff}
           >
             {deleteStaffMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Delete permanently
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
       <Modal
@@ -955,14 +967,14 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                     onChange={(value) => setProfileForm((f) => ({ ...f, startDate: value }))}
                   />
                   <div className="flex gap-2">
-                    <Button
+                    <WriteButton
                       size="sm"
                       disabled={updateMutation.isPending || !profileForm.name.trim() || !profileForm.startDate}
                       onClick={handleSaveProfile}
                     >
                       {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       {text("save", "Save")}
-                    </Button>
+                    </WriteButton>
                     <Button size="sm" variant="outline" onClick={() => setEditingProfile(false)}>
                       {text("cancel", "Cancel")}
                     </Button>
@@ -978,7 +990,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                       {rateUnit(detailsStaff.payType)} · {payTypeLabel(detailsStaff.payType)}
                     </p>
                   </div>
-                  <Button
+                  <WriteButton
                     size="sm"
                     variant="outline"
                     onClick={() => {
@@ -991,7 +1003,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                   >
                     <Pencil className="mr-1 h-3.5 w-3.5" />
                     {text("edit", "Edit")}
-                  </Button>
+                  </WriteButton>
                 </div>
               )}
             </div>
@@ -1028,14 +1040,14 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                         />
                       )}
                       <div className="flex gap-2">
-                        <Button
+                        <WriteButton
                           size="sm"
                           disabled={updateRateMutation.isPending || !editingRate.rate}
                           onClick={handleSaveRate}
                         >
                           {updateRateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           {text("save", "Save")}
-                        </Button>
+                        </WriteButton>
                         <Button size="sm" variant="outline" onClick={() => setEditingRate(null)}>
                           {text("cancel", "Cancel")}
                         </Button>
@@ -1054,7 +1066,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                           {formatCurrency(salary.rate)}
                           {rateUnit(detailsStaff.payType)}
                         </span>
-                        <Button
+                        <WriteButton
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0"
@@ -1068,9 +1080,9 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                           aria-label="Edit salary"
                         >
                           <Pencil className="h-3.5 w-3.5" />
-                        </Button>
+                        </WriteButton>
                         {detailsFull.salaries.length > 1 && (
-                          <Button
+                          <WriteButton
                             variant="ghost"
                             size="sm"
                             className="h-7 w-7 p-0 text-destructive"
@@ -1078,7 +1090,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                             aria-label="Remove salary"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          </WriteButton>
                         )}
                       </div>
                     </div>
@@ -1175,7 +1187,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="font-semibold tabular-nums">− {formatCurrency(tx.amount)}</span>
                         {canDeleteDetailsPayments && detailsStaffId && (
-                          <Button
+                          <WriteButton
                             type="button"
                             variant="ghost"
                             size="sm"
@@ -1191,7 +1203,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
                             aria-label={text("deletePayment", "Delete payment")}
                           >
                             <Trash2 className="h-4 w-4" />
-                          </Button>
+                          </WriteButton>
                         )}
                       </div>
                     </>
@@ -1214,7 +1226,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           <Button variant="outline" onClick={() => setRateToDelete(null)}>
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             className="bg-destructive text-white"
             disabled={deleteRateMutation.isPending}
@@ -1222,7 +1234,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           >
             {deleteRateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Remove
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1240,7 +1252,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           <Button variant="outline" onClick={() => setPaymentToDelete(null)}>
             {text("cancel", "Cancel")}
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             className="bg-destructive text-white"
             disabled={deletePaymentMutation.isPending}
@@ -1248,7 +1260,7 @@ export default function StaffManagementPage({ owner, titlePrefix }: StaffManagem
           >
             {deletePaymentMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Delete payment
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </div>

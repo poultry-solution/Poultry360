@@ -5,6 +5,7 @@ import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common/components/ui/popover";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import {
   useBroilerPurchasesForFarmer,
@@ -82,7 +83,7 @@ export function PurchaseListPopover({
                       {p.notes && <> · {p.notes}</>}
                     </div>
                   </div>
-                  <Button
+                  <WriteButton
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
@@ -91,7 +92,7 @@ export function PurchaseListPopover({
                     aria-label="Delete this lot"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  </WriteButton>
                 </li>
               ))}
             </ul>

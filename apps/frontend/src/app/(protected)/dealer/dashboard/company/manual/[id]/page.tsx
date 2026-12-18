@@ -23,6 +23,8 @@ import {
     CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
@@ -84,6 +86,7 @@ const TABS: Array<{ key: StatementTab; label: string; icon: typeof ShoppingCart;
 export default function ManualCompanyAccountPage() {
     const params = useParams();
     const router = useRouter();
+    const isViewOnly = useIsViewOnly();
     const id = params.id as string;
     const [activeTab, setActiveTab] = useState<StatementTab>("purchases");
     const [page, setPage] = useState(1);
@@ -215,6 +218,7 @@ export default function ManualCompanyAccountPage() {
     };
 
     const saveCompany = async () => {
+        if (isViewOnly) return;
         if (!companyForm.name.trim()) {
             toast.error("Company name is required");
             return;
@@ -235,6 +239,7 @@ export default function ManualCompanyAccountPage() {
     };
 
     const saveOpening = async () => {
+        if (isViewOnly) return;
         const amt = Number(openingAmount || 0);
         if (Number.isNaN(amt) || amt < 0) {
             toast.error("Opening balance must be a non-negative number");
@@ -273,18 +278,23 @@ export default function ManualCompanyAccountPage() {
         const item = items[0];
         return `${item.productName ?? item.product?.name ?? "Product"} · ${Number(item.quantity).toFixed(2)} ${item.unit ?? item.product?.unit ?? ""}`;
     };
-    const iconButton = (label: string, onClick: () => void, icon: React.ReactNode, danger = false) => (
-        <Button
-            variant="ghost"
-            size="sm"
-            aria-label={label}
-            title={label}
-            className={`h-8 w-8 p-0 ${danger ? "text-muted-foreground hover:text-red-600" : ""}`}
-            onClick={onClick}
-        >
-            {icon}
-        </Button>
-    );
+    const iconButton = (label: string, onClick: () => void, icon: React.ReactNode, danger = false) => {
+        // Delete uses iconButton too — route those through WriteButton so the
+        // view-only tooltip + disabled state kick in automatically.
+        const Comp = danger ? WriteButton : Button;
+        return (
+            <Comp
+                variant="ghost"
+                size="sm"
+                aria-label={label}
+                title={label}
+                className={`h-8 w-8 p-0 ${danger ? "text-muted-foreground hover:text-red-600" : ""}`}
+                onClick={onClick}
+            >
+                {icon}
+            </Comp>
+        );
+    };
 
     const columnsFor = (tab: StatementTab): Column[] => {
         if (tab === "purchases") {
@@ -495,10 +505,10 @@ export default function ManualCompanyAccountPage() {
                             defaultTitle={`Pay ${company.name}`}
                             defaultAmount={Number(company.balance) > 0 ? Number(company.balance) : null}
                         />
-                        <Button variant="outline" size="sm" onClick={openEditCompany}>
+                        <WriteButton variant="outline" size="sm" onClick={openEditCompany}>
                             <Edit className="mr-2 h-4 w-4" />
                             Edit
-                        </Button>
+                        </WriteButton>
                     </div>
                 </div>
             </div>
@@ -731,9 +741,9 @@ export default function ManualCompanyAccountPage() {
                         <Button variant="outline" onClick={() => setIsEditOpeningOpen(false)}>
                             Cancel
                         </Button>
-                        <Button onClick={saveOpening} disabled={setOpeningMutation.isPending}>
+                        <WriteButton onClick={saveOpening} disabled={setOpeningMutation.isPending}>
                             {setOpeningMutation.isPending ? "Saving..." : "Save"}
-                        </Button>
+                        </WriteButton>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -777,9 +787,9 @@ export default function ManualCompanyAccountPage() {
                         <Button variant="outline" onClick={() => setIsEditCompanyOpen(false)}>
                             Cancel
                         </Button>
-                        <Button onClick={saveCompany} disabled={updateCompanyMutation.isPending}>
+                        <WriteButton onClick={saveCompany} disabled={updateCompanyMutation.isPending}>
                             {updateCompanyMutation.isPending ? "Saving..." : "Save"}
-                        </Button>
+                        </WriteButton>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -809,7 +819,7 @@ export default function ManualCompanyAccountPage() {
                         <Button variant="outline" onClick={() => setVoidConfirm(null)}>
                             Cancel
                         </Button>
-                        <Button
+                        <WriteButton
                             variant="destructive"
                             className="bg-red-600 text-white hover:bg-red-700"
                             onClick={async () => {
@@ -838,7 +848,7 @@ export default function ManualCompanyAccountPage() {
                             disabled={voidPurchaseMutation.isPending || voidPaymentMutation.isPending}
                         >
                             {(voidPurchaseMutation.isPending || voidPaymentMutation.isPending) ? "Deleting..." : "Delete"}
-                        </Button>
+                        </WriteButton>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

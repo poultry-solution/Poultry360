@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Textarea } from "@/common/components/ui/textarea";
@@ -50,6 +51,7 @@ import {
 import { useGetCashflowAccountOptions } from "@/fetchers/dealer/dealerCashflowQueries";
 import { AccountPicker } from "@/components/cashflow/AccountPicker";
 import { useI18n } from "@/i18n/useI18n";
+import { useIsViewOnly } from "@/common/store/store";
 import { ACCOUNT_FEATURE_KEYS, useAccountFeature } from "@/fetchers/accountFeatureQueries";
 import { DealerSaleBill, dealerBillPrintHref } from "@/app/(protected)/dealer/dashboard/sales/_components/DealerSaleBill";
 import { formatRupeesExact, getTodayLocalDate } from "@/common/lib/utils";
@@ -82,6 +84,7 @@ interface SaleItem {
 export default function NewSalePage() {
   const router = useRouter();
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const broilerFeature = useAccountFeature(
     ACCOUNT_FEATURE_KEYS.DEALER_BROILER_SALES_AND_SETTLEMENTS
   );
@@ -236,6 +239,7 @@ export default function NewSalePage() {
   };
 
   const handleCreateCustomer = async () => {
+    if (isViewOnly) return;
     if (!newCustomerData.name.trim()) {
       toast.error(t("dealer.newSale.messages.customerRequired"));
       return;
@@ -254,6 +258,7 @@ export default function NewSalePage() {
   };
 
   const handleSubmit = async () => {
+    if (isViewOnly) return;
     if (!customerId || items.length === 0) {
       toast.error(t("dealer.newSale.messages.selectRequired"));
       return;
@@ -486,14 +491,14 @@ export default function NewSalePage() {
               })()}
 
               {/* Create New Customer Button */}
-              <Button
+              <WriteButton
                 variant="outline"
                 onClick={() => setIsCreateCustomerOpen(true)}
                 className="w-full"
               >
                 <UserPlus className="mr-2 h-4 w-4" />
                 {t("dealer.newSale.customer.create")}
-              </Button>
+              </WriteButton>
             </CardContent>
           </Card>
 
@@ -550,7 +555,7 @@ export default function NewSalePage() {
                               {t("dealer.newSale.products.stock", { stock: item.product?.currentStock || 0, unit: item.product?.unit || "" })}
                             </p>
                           </div>
-                          <Button
+                          <WriteButton
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -558,7 +563,7 @@ export default function NewSalePage() {
                             className="h-8 w-8"
                           >
                             <XCircle className="h-4 w-4 text-destructive" />
-                          </Button>
+                          </WriteButton>
                         </div>
 
                         <div className={`grid gap-3 ${hasAlternateUnits ? "grid-cols-4" : "grid-cols-3"}`}>
@@ -833,13 +838,13 @@ export default function NewSalePage() {
                 </div>
 
                 <div className="pt-4 space-y-2">
-                  <Button
+                  <WriteButton
                     onClick={handleSubmit}
                     disabled={createSaleMutation.isPending || !customerId || items.length === 0}
                     className="w-full"
                   >
                     {createSaleMutation.isPending ? t("dealer.newSale.summary.creating") : t("dealer.newSale.summary.create")}
-                  </Button>
+                  </WriteButton>
                   <Button
                     variant="outline"
                     onClick={() => router.back()}
@@ -985,12 +990,12 @@ export default function NewSalePage() {
             >
               {t("dealer.newSale.summary.cancel")}
             </Button>
-            <Button
+            <WriteButton
               onClick={handleCreateCustomer}
               disabled={createCustomerMutation.isPending}
             >
               {createCustomerMutation.isPending ? t("dealer.newSale.createCustomer.creating") : t("dealer.newSale.createCustomer.create")}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bird, Building2, ChevronDown, Package, Plus } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common/components/ui/popover";
+import { useIsViewOnly } from "@/common/store/store";
 import { ACCOUNT_FEATURE_KEYS, useAccountFeature } from "@/fetchers/accountFeatureQueries";
 
 const NEW_SALE_PATH = "/dealer/dashboard/sales/new";
@@ -17,6 +19,7 @@ const NEW_SALE_PATH = "/dealer/dashboard/sales/new";
 export function NewSaleMenuButton({ label }: { label: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const isViewOnly = useIsViewOnly();
   const broilerFeature = useAccountFeature(ACCOUNT_FEATURE_KEYS.DEALER_BROILER_SALES_AND_SETTLEMENTS);
   const supplierFeature = useAccountFeature(ACCOUNT_FEATURE_KEYS.DEALER_SUPPLIER_SETTLEMENT_SALES);
 
@@ -48,13 +51,13 @@ export function NewSaleMenuButton({ label }: { label: string }) {
   ].filter((option) => option.show);
 
   const mainButton = (
-    <Button
+    <WriteButton
       onClick={() => router.push(NEW_SALE_PATH)}
       className={options.length > 1 ? "flex-1 rounded-r-none sm:flex-none" : "w-full sm:w-auto"}
     >
       <Plus className="mr-2 h-4 w-4" />
       {label}
-    </Button>
+    </WriteButton>
   );
 
   if (options.length <= 1) return mainButton;
@@ -67,6 +70,8 @@ export function NewSaleMenuButton({ label }: { label: string }) {
           <Button
             className="rounded-l-none border-l border-primary-foreground/30 px-2"
             aria-label="More sale types"
+            disabled={isViewOnly}
+            title={isViewOnly ? "View-only access — this login cannot make changes" : undefined}
           >
             <ChevronDown className="h-4 w-4" />
           </Button>

@@ -47,6 +47,7 @@ function publicStaff(staff: any, business: any) {
     role: staff.accountRole,
     status: staff.isActive ? "ACTIVE" : "INACTIVE",
     isStaff: true,
+    isViewOnly: !!staff.isViewOnly,
     permissions: staff.permissions,
     mustChangePassword: !!staff.mustChangePassword,
     ...(staff.accountRole === UserRole.DEALER ? { dealer: business } : {}),
@@ -184,7 +185,7 @@ export const listStaffUsers = async (req: Request, res: Response): Promise<any> 
   if (!context) return res.status(404).json({ message: "Business account not found" });
   const staff = await prisma.staffUser.findMany({
     where: { ownerId: req.userId!, accountRole: context.module.role },
-    select: { id: true, name: true, phone: true, isActive: true, permissions: true, mustChangePassword: true, createdAt: true, updatedAt: true },
+    select: { id: true, name: true, phone: true, isActive: true, isViewOnly: true, permissions: true, mustChangePassword: true, createdAt: true, updatedAt: true },
     orderBy: { createdAt: "desc" },
   });
   return res.json({ success: true, data: staff });
@@ -200,6 +201,10 @@ export const createStaffUser = async (req: Request, res: Response): Promise<any>
   if (!name || !phone || password.length < 8 || !permissions) {
     return res.status(400).json({ message: "Name, a valid phone, an 8-character password, and valid permissions are required" });
   }
+  if (req.body?.isViewOnly !== undefined && typeof req.body.isViewOnly !== "boolean") {
+    return res.status(400).json({ message: "isViewOnly must be a boolean" });
+  }
+  const isViewOnly = req.body?.isViewOnly === true;
   const [existingUser, existingStaff] = await Promise.all([
     prisma.user.findUnique({ where: { phone }, select: { id: true } }),
     prisma.staffUser.findUnique({ where: { phone }, select: { id: true } }),
@@ -213,10 +218,11 @@ export const createStaffUser = async (req: Request, res: Response): Promise<any>
       phone,
       passwordHash: await bcrypt.hash(password, 10),
       permissions,
+      isViewOnly,
       // New staff must set their own password on first login (or keep the one the owner picked).
       mustChangePassword: true,
     },
-    select: { id: true, name: true, phone: true, isActive: true, permissions: true, mustChangePassword: true, createdAt: true, updatedAt: true },
+    select: { id: true, name: true, phone: true, isActive: true, isViewOnly: true, permissions: true, mustChangePassword: true, createdAt: true, updatedAt: true },
   });
   await writeBusinessAudit(req, {
     action: `${context.module.businessType.toLowerCase()}.staff_login.created`,
@@ -225,7 +231,7 @@ export const createStaffUser = async (req: Request, res: Response): Promise<any>
     description: `Created staff login for ${staff.name}`,
     businessType: context.module.businessType,
     businessId: context.business.id,
-    metadata: { permissions: staff.permissions },
+    metadata: { permissions: staff.permissions, isViewOnly: staff.isViewOnly },
   });
   return res.status(201).json({ success: true, data: staff });
 };
@@ -259,6 +265,16 @@ export const updateStaffUser = async (req: Request, res: Response): Promise<any>
     data.isActive = req.body.isActive;
     if (!req.body.isActive) data.sessionVersion = { increment: 1 };
   }
+  if (req.body?.isViewOnly !== undefined) {
+    if (typeof req.body.isViewOnly !== "boolean") return res.status(400).json({ message: "isViewOnly must be a boolean" });
+    data.isViewOnly = req.body.isViewOnly;
+    // Intentionally do NOT bump sessionVersion here. The DB value is read on
+    // every staff request in authMiddleware, so a flipped flag takes effect
+    // on the very next request without needing a session kick. Bumping would
+    // force a full re-login (refresh token also fails on stale sessionVersion),
+    // and the client would land on the owner login page instead of the staff
+    // login flow. See auth router + axios.ts for the logout-redirect path.
+  }
   if (req.body?.password !== undefined) {
     if (typeof req.body.password !== "string" || req.body.password.length < 8) return res.status(400).json({ message: "Password must be at least 8 characters" });
     data.passwordHash = await bcrypt.hash(req.body.password, 10);
@@ -269,14 +285,17 @@ export const updateStaffUser = async (req: Request, res: Response): Promise<any>
   const staff = await prisma.staffUser.update({
     where: { id: existing.id },
     data,
-    select: { id: true, name: true, phone: true, isActive: true, permissions: true, mustChangePassword: true, createdAt: true, updatedAt: true },
+    select: { id: true, name: true, phone: true, isActive: true, isViewOnly: true, permissions: true, mustChangePassword: true, createdAt: true, updatedAt: true },
   });
+  const viewOnlyChanged =
+    req.body?.isViewOnly !== undefined && existing.isViewOnly !== req.body.isViewOnly;
   const changes = [
     ...(req.body?.name !== undefined ? ["name"] : []),
     ...(req.body?.phone !== undefined ? ["phone"] : []),
     ...(req.body?.password !== undefined ? ["password_reset"] : []),
     ...(req.body?.isActive !== undefined ? [req.body.isActive ? "activated" : "deactivated"] : []),
     ...(req.body?.permissions !== undefined ? ["permissions"] : []),
+    ...(viewOnlyChanged ? [req.body.isViewOnly ? "view_only_enabled" : "view_only_disabled"] : []),
   ];
   await writeBusinessAudit(req, {
     action: req.body?.permissions !== undefined
@@ -287,7 +306,11 @@ export const updateStaffUser = async (req: Request, res: Response): Promise<any>
     description: `Updated staff login for ${staff.name}`,
     businessType: context.module.businessType,
     businessId: context.business.id,
-    metadata: { changedFields: changes, ...(req.body?.permissions !== undefined ? { permissions: staff.permissions } : {}) },
+    metadata: {
+      changedFields: changes,
+      ...(req.body?.permissions !== undefined ? { permissions: staff.permissions } : {}),
+      ...(viewOnlyChanged ? { isViewOnly: staff.isViewOnly } : {}),
+    },
   });
   return res.json({ success: true, data: staff });
 };

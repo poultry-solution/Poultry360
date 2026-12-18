@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import {
     Dialog,
@@ -64,6 +66,7 @@ import {
 export default function DealerCompanyPage() {
     const { t } = useI18n();
     const router = useRouter();
+    const isViewOnly = useIsViewOnly();
     const [search, setSearch] = useState("");
 
     // Manual company state
@@ -189,6 +192,7 @@ export default function DealerCompanyPage() {
 
     // Manual company handlers
     const handleCreateManualCompany = async () => {
+        if (isViewOnly) return;
         if (!manualForm.name.trim()) {
             toast.error("Company name is required");
             return;
@@ -227,6 +231,7 @@ export default function DealerCompanyPage() {
     };
 
     const handleDeleteManualCompany = async () => {
+        if (isViewOnly) return;
         if (!deleteManualConfirm) return;
         try {
             await deleteManualMutation.mutateAsync(deleteManualConfirm.id);
@@ -238,6 +243,7 @@ export default function DealerCompanyPage() {
     };
 
     const handleRecordPurchase = async () => {
+        if (isViewOnly) return;
         if (!purchaseCompany) return;
         if (isPurchaseBillUploading) {
             toast.error("Please wait for the bill image to finish uploading");
@@ -299,6 +305,7 @@ export default function DealerCompanyPage() {
         convertADtoBS(draftAd || getTodayLocalDate());
 
     const handleRecordPayment = async () => {
+        if (isViewOnly) return;
         if (!paymentCompany || !paymentAmount || Number(paymentAmount) <= 0) {
             toast.error("Enter a valid amount");
             return;
@@ -379,10 +386,10 @@ export default function DealerCompanyPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:flex">
                     <BusinessDownloadDialog title="suppliers" fileName="dealer-suppliers" getData={downloadCompanies} hasDateFilter={false} buttonLabel="Download" />
-                    <Button onClick={() => setIsAddManualOpen(true)}>
+                    <WriteButton onClick={() => setIsAddManualOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
                         Add company
-                    </Button>
+                    </WriteButton>
                 </div>
             </div>
 
@@ -448,10 +455,10 @@ export default function DealerCompanyPage() {
                         </p>
                     </div>
                     {manualTab === "active" && !search ? (
-                        <Button onClick={() => setIsAddManualOpen(true)}>
+                        <WriteButton onClick={() => setIsAddManualOpen(true)}>
                             <Plus className="mr-2 h-4 w-4" />
                             Add company
-                        </Button>
+                        </WriteButton>
                     ) : null}
                 </div>
             ) : (
@@ -489,7 +496,7 @@ export default function DealerCompanyPage() {
                                             ) : null}
                                         </div>
                                         {manualTab === "archived" ? (
-                                            <Button
+                                            <WriteButton
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-foreground"
@@ -505,9 +512,9 @@ export default function DealerCompanyPage() {
                                                 }}
                                             >
                                                 <ArchiveRestore className="h-4 w-4" />
-                                            </Button>
+                                            </WriteButton>
                                         ) : hasHistory ? (
-                                            <Button
+                                            <WriteButton
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-foreground"
@@ -523,9 +530,9 @@ export default function DealerCompanyPage() {
                                                 }}
                                             >
                                                 <Archive className="h-4 w-4" />
-                                            </Button>
+                                            </WriteButton>
                                         ) : (
-                                            <Button
+                                            <WriteButton
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-red-600"
@@ -534,7 +541,7 @@ export default function DealerCompanyPage() {
                                                 onClick={() => setDeleteManualConfirm(company)}
                                             >
                                                 <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            </WriteButton>
                                         )}
                                     </div>
 
@@ -562,14 +569,14 @@ export default function DealerCompanyPage() {
 
                                     {/* Actions */}
                                     <div className="mt-auto grid grid-cols-3 gap-2 border-t pt-3">
-                                        <Button variant="outline" size="sm" onClick={() => openPurchase(company)}>
+                                        <WriteButton variant="outline" size="sm" onClick={() => openPurchase(company)}>
                                             <ShoppingCart className="mr-1.5 h-4 w-4" />
                                             Buy
-                                        </Button>
-                                        <Button variant="outline" size="sm" onClick={() => openPayment(company)}>
+                                        </WriteButton>
+                                        <WriteButton variant="outline" size="sm" onClick={() => openPayment(company)}>
                                             <Wallet className="mr-1.5 h-4 w-4" />
                                             Pay
-                                        </Button>
+                                        </WriteButton>
                                         <Button variant="ghost" size="sm" onClick={() => openAccount(company.id)}>
                                             <Eye className="mr-1.5 h-4 w-4" />
                                             Account
@@ -656,12 +663,12 @@ export default function DealerCompanyPage() {
                         <Button variant="outline" onClick={() => setIsAddManualOpen(false)}>
                             Cancel
                         </Button>
-                        <Button
+                        <WriteButton
                             onClick={handleCreateManualCompany}
                             disabled={createManualMutation.isPending}
                         >
                             {createManualMutation.isPending ? "Adding..." : "Add Company"}
-                        </Button>
+                        </WriteButton>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -704,14 +711,14 @@ export default function DealerCompanyPage() {
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-medium">Item {index + 1}</span>
                                     {purchaseItems.length > 1 && (
-                                        <Button
+                                        <WriteButton
                                             variant="ghost"
                                             size="sm"
                                             className="h-7 w-7 p-0 text-red-600"
                                             onClick={() => removePurchaseItem(index)}
                                         >
                                             <X className="h-4 w-4" />
-                                        </Button>
+                                        </WriteButton>
                                     )}
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
@@ -837,7 +844,7 @@ export default function DealerCompanyPage() {
                                 </div>
                             </div>
                         ))}
-                        <Button
+                        <WriteButton
                             variant="outline"
                             size="sm"
                             className="w-full"
@@ -845,7 +852,7 @@ export default function DealerCompanyPage() {
                         >
                             <Plus className="mr-2 h-4 w-4" />
                             Add Another Item
-                        </Button>
+                        </WriteButton>
                         <div className="space-y-2">
                             <label className="text-xs text-muted-foreground">Notes (optional)</label>
                             <Input
@@ -908,7 +915,7 @@ export default function DealerCompanyPage() {
                         >
                             Cancel
                         </Button>
-                        <Button
+                        <WriteButton
                             onClick={handleRecordPurchase}
                             disabled={recordPurchaseMutation.isPending || isPurchaseBillUploading}
                         >
@@ -917,7 +924,7 @@ export default function DealerCompanyPage() {
                                 : recordPurchaseMutation.isPending
                                     ? "Recording..."
                                     : "Record Purchase"}
-                        </Button>
+                        </WriteButton>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1004,7 +1011,7 @@ export default function DealerCompanyPage() {
                         <Button variant="outline" onClick={() => setPaymentCompany(null)}>
                             Cancel
                         </Button>
-                        <Button
+                        <WriteButton
                             onClick={handleRecordPayment}
                             disabled={recordPaymentMutation.isPending}
                         >
@@ -1013,7 +1020,7 @@ export default function DealerCompanyPage() {
                                 : effectivePaymentDirection === "MADE"
                                     ? "Record payment made"
                                     : "Record payment received"}
-                        </Button>
+                        </WriteButton>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1033,14 +1040,14 @@ export default function DealerCompanyPage() {
                                 <Button variant="outline" onClick={() => setDeleteManualConfirm(null)}>
                                     Cancel
                                 </Button>
-                                <Button
+                                <WriteButton
                                     variant="destructive"
                                     className="bg-red-600 text-white hover:bg-red-700"
                                     onClick={handleDeleteManualCompany}
                                     disabled={deleteManualMutation.isPending}
                                 >
                                     {deleteManualMutation.isPending ? "Deleting..." : "Delete"}
-                                </Button>
+                                </WriteButton>
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>

@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import {
   Select,
@@ -30,7 +31,7 @@ import {
 import { useI18n } from "@/i18n/useI18n";
 import { toast } from "sonner";
 import BulkReorderDialog from "./BulkReorderDialog";
-import { useAuthStore } from "@/common/store/store";
+import { useAuthStore, useIsViewOnly } from "@/common/store/store";
 import axiosInstance from "@/common/lib/axios";
 import { BusinessDownloadDialog, fetchAllPages } from "@/components/downloads/BusinessDownloadDialog";
 import { getNepalTodayAd, toNepalDayAd } from "@/common/lib/nepali-date";
@@ -55,6 +56,7 @@ function expiryLabel(row: any): string {
 // Inline editable price cell component
 function EditablePriceCell({ value, productId }: { value: number; productId: string }) {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(String(value));
   const inputRef = useRef<HTMLInputElement>(null);
@@ -126,9 +128,10 @@ function EditablePriceCell({ value, productId }: { value: number; productId: str
 
   return (
     <button
-      onClick={() => setIsEditing(true)}
-      className="font-medium text-primary hover:underline cursor-pointer bg-transparent border-none p-0"
-      title={t("dealer.inventory.table.sell")}
+      onClick={() => !isViewOnly && setIsEditing(true)}
+      disabled={isViewOnly}
+      className="font-medium text-primary hover:underline cursor-pointer bg-transparent border-none p-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:no-underline"
+      title={isViewOnly ? "View-only access — this login cannot make changes" : t("dealer.inventory.table.sell")}
     >
       रू {Number(value).toFixed(2)}
     </button>
@@ -278,14 +281,14 @@ export default function DealerInventoryPage() {
                 className="pl-10"
               />
             </div>
-            <Button
+            <WriteButton
               size="sm"
               className="gap-1.5"
               onClick={() => setReorderOpen(true)}
             >
               <Repeat className="h-4 w-4" />
               Reorder
-            </Button>
+            </WriteButton>
             <Select
               value={typeFilter}
               onValueChange={(value) => { setTypeFilter(value === "ALL" ? "" : value); setPage(1); }}
@@ -471,7 +474,7 @@ export default function DealerInventoryPage() {
                   return (
                     <div className="flex items-center justify-end gap-1">
                       {isZeroStock && !isHidden && (
-                        <Button
+                        <WriteButton
                           variant="ghost"
                           size="sm"
                           className="text-muted-foreground hover:text-primary"
@@ -480,11 +483,11 @@ export default function DealerInventoryPage() {
                           title="Hide this zero-stock product"
                         >
                           Hide
-                        </Button>
+                        </WriteButton>
                       )}
 
                       {isZeroStock && isHidden && showHidden && (
-                        <Button
+                        <WriteButton
                           variant="ghost"
                           size="sm"
                           className="text-muted-foreground hover:text-primary"
@@ -493,7 +496,7 @@ export default function DealerInventoryPage() {
                           title="Unhide this product"
                         >
                           Unhide
-                        </Button>
+                        </WriteButton>
                       )}
                     </div>
                   );

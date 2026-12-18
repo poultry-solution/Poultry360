@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import {
   Dialog,
@@ -298,7 +299,7 @@ export default function DealerSalesPage() {
                     >
                       <ReceiptText className="h-3.5 w-3.5" />
                     </Button>
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       className="h-7 w-7 p-0 cursor-pointer text-destructive hover:text-destructive"
@@ -310,7 +311,7 @@ export default function DealerSalesPage() {
                       title="Delete sale"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    </WriteButton>
                   </div>
                 )
               }
@@ -373,7 +374,7 @@ export default function DealerSalesPage() {
               >
                 Cancel
               </Button>
-              <Button
+              <WriteButton
                 variant="destructive"
                 size="sm"
                 disabled={!deletePassword || deleteSaleMutation.isPending}
@@ -396,7 +397,7 @@ export default function DealerSalesPage() {
                 }}
               >
                 {deleteSaleMutation.isPending ? "Deleting..." : "Delete Sale"}
-              </Button>
+              </WriteButton>
             </div>
           </div>
         </DialogContent>

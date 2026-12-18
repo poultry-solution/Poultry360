@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Label } from "@/common/components/ui/label";
 import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
 import {
@@ -174,14 +175,14 @@ export default function DealerCashflowPage() {
               </p>
             </div>
             <div className="flex items-center gap-2 self-end sm:self-auto">
-              <Button
+              <WriteButton
                 type="button"
                 size="sm"
                 onClick={() => setCashCountOpen(true)}
                 disabled={!cashAccount}
               >
                 Set cash
-              </Button>
+              </WriteButton>
               <Button
                 type="button"
                 variant="ghost"
@@ -201,7 +202,7 @@ export default function DealerCashflowPage() {
       <Card>
         <CardContent className="py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <WriteButton
               type="button"
               onClick={() => setDir("IN")}
               disabled={accounts.length === 0}
@@ -209,8 +210,8 @@ export default function DealerCashflowPage() {
             >
               <ArrowDownLeft className="mr-1 h-4 w-4" />
               Cash in
-            </Button>
-            <Button
+            </WriteButton>
+            <WriteButton
               type="button"
               variant="destructive"
               onClick={() => setDir("OUT")}
@@ -218,8 +219,8 @@ export default function DealerCashflowPage() {
             >
               <ArrowUpRight className="mr-1 h-4 w-4" />
               Cash out
-            </Button>
-            <Button
+            </WriteButton>
+            <WriteButton
               type="button"
               variant="outline"
               onClick={() => setTransferOpen(true)}
@@ -232,7 +233,7 @@ export default function DealerCashflowPage() {
             >
               <ArrowRightLeft className="mr-1 h-4 w-4" />
               Transfer
-            </Button>
+            </WriteButton>
 
             <div className="flex w-full items-center justify-end gap-2 sm:ml-auto sm:w-auto">
               <Button

@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { DataTable, type Column } from "@/common/components/ui/data-table";
 import { useGetDealerSales } from "@/fetchers/dealer/dealerSaleQueries";
@@ -60,6 +62,7 @@ import { toNepalDayAd } from "@/common/lib/nepali-date";
 export default function CustomerAccountPage() {
   const params = useParams();
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const customerId = params.customerId as string;
   const PAGE_SIZE = 10;
 
@@ -202,6 +205,7 @@ export default function CustomerAccountPage() {
   };
 
   const saveOpening = async () => {
+    if (isViewOnly) return;
     const amt = Number(openingAmount || 0);
     if (Number.isNaN(amt) || amt < 0) {
       toast.error("Opening balance must be a non-negative number");
@@ -223,6 +227,7 @@ export default function CustomerAccountPage() {
   };
 
   const confirmDeleteManualPayment = async () => {
+    if (isViewOnly) return;
     if (!deletePaymentTarget) return;
     if (!deletePassword.trim()) {
       toast.error("Enter your password to confirm");
@@ -304,18 +309,23 @@ export default function CustomerAccountPage() {
   const canDeletePayment = (payment: any) =>
     (payment.type === "PAYMENT_RECEIVED" || payment.affectsCustomerBalance === true) && !payment.saleId;
 
-  const iconButton = (label: string, onClick: () => void, icon: React.ReactNode, danger = false) => (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-label={label}
-      title={label}
-      className={`h-8 w-8 p-0 ${danger ? "text-muted-foreground hover:text-red-600" : ""}`}
-      onClick={onClick}
-    >
-      {icon}
-    </Button>
-  );
+  const iconButton = (label: string, onClick: () => void, icon: React.ReactNode, danger = false) => {
+    // Delete uses iconButton too — route those through WriteButton so the
+    // view-only tooltip + disabled state kick in automatically.
+    const Comp = danger ? WriteButton : Button;
+    return (
+      <Comp
+        variant="ghost"
+        size="sm"
+        aria-label={label}
+        title={label}
+        className={`h-8 w-8 p-0 ${danger ? "text-muted-foreground hover:text-red-600" : ""}`}
+        onClick={onClick}
+      >
+        {icon}
+      </Comp>
+    );
+  };
 
   const salesColumns: Column[] = [
     { key: "date", label: "Date", width: "120px", render: (value) => <DateDisplay date={value} /> },
@@ -439,10 +449,10 @@ export default function CustomerAccountPage() {
               defaultTitle={`Collect payment from ${customer.name}`}
               defaultAmount={currentBalance > 0 ? currentBalance : null}
             />
-            <Button size="sm" onClick={() => setIsPaymentDialogOpen(true)}>
+            <WriteButton size="sm" onClick={() => setIsPaymentDialogOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Record payment
-            </Button>
+            </WriteButton>
           </div>
         </div>
       </div>
@@ -479,9 +489,10 @@ export default function CustomerAccountPage() {
             </p>
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground disabled:opacity-50"
               aria-label="Edit opening balance"
-              title="Edit opening balance"
+              title={isViewOnly ? "View-only access — this login cannot make changes" : "Edit opening balance"}
+              disabled={isViewOnly}
               onClick={openEditOpening}
             >
               <Edit className="h-3 w-3" />
@@ -693,7 +704,7 @@ export default function CustomerAccountPage() {
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               variant="destructive"
               onClick={() => void confirmDeleteManualPayment()}
               disabled={deleteManualPaymentMutation.isPending}
@@ -706,7 +717,7 @@ export default function CustomerAccountPage() {
               ) : (
                 "Delete payment"
               )}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -759,9 +770,9 @@ export default function CustomerAccountPage() {
             <Button variant="outline" onClick={() => setIsEditOpeningOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={saveOpening}>
+            <WriteButton onClick={saveOpening}>
               Save
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

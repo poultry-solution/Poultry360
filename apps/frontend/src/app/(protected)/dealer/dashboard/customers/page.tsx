@@ -23,6 +23,8 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { DataTable, Column } from "@/common/components/ui/data-table";
 import {
@@ -82,6 +84,7 @@ interface Customer {
 export default function DealerCustomersPage() {
   const router = useRouter();
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const [search, setSearch] = useState("");
   const [customerTab, setCustomerTab] = useState<"active" | "archived">("active");
   const [page, setPage] = useState(1);
@@ -337,6 +340,7 @@ export default function DealerCustomersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
 
     const name = formData.name.trim();
     const phone = formData.phone.trim();
@@ -419,21 +423,21 @@ export default function DealerCustomersPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <BusinessDownloadDialog title="customers" fileName="dealer-customers" getData={downloadCustomers} hasDateFilter={false} />
-          <Button
+          <WriteButton
             onClick={() => setIsAddPaymentOpen(true)}
             className="flex-1 sm:flex-none"
           >
             <DollarSign className="mr-2 h-4 w-4" />
             {t("dealer.customers.addPayment")}
-          </Button>
-          <Button
+          </WriteButton>
+          <WriteButton
             onClick={() => handleOpenDialog()}
             className="flex-1 sm:flex-none"
           >
             <Plus className="mr-2 h-4 w-4" />
             <span className="hidden sm:inline">{t("dealer.customers.buttons.add")}</span>
             <span className="sm:hidden">{t("dealer.customers.buttons.addMobile")}</span>
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -543,7 +547,7 @@ export default function DealerCustomersPage() {
                       <span className="hidden sm:inline">{t("dealer.customers.table.view")}</span>
                       <span className="sm:hidden">{t("dealer.customers.table.viewMobile")}</span>
                     </Button>
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       className="h-7 w-7 p-0"
@@ -551,7 +555,7 @@ export default function DealerCustomersPage() {
                       type="button"
                     >
                       <Edit className="h-3.5 w-3.5" />
-                    </Button>
+                    </WriteButton>
 
                     {(() => {
                       // Must mirror the server's deletability predicate
@@ -568,7 +572,7 @@ export default function DealerCustomersPage() {
 
                       if (customerTab === "archived") {
                         return (
-                          <Button
+                          <WriteButton
                             variant="ghost"
                             size="sm"
                             className="h-7 w-7 p-0"
@@ -576,14 +580,14 @@ export default function DealerCustomersPage() {
                             title="Unarchive"
                           >
                             <ArchiveRestore className="h-3.5 w-3.5 text-green-600" />
-                          </Button>
+                          </WriteButton>
                         );
                       }
 
                       // customerTab === "active"
                       if (isDeletable) {
                         return (
-                          <Button
+                          <WriteButton
                             variant="ghost"
                             size="sm"
                             className="h-7 w-7 p-0"
@@ -591,12 +595,12 @@ export default function DealerCustomersPage() {
                             title="Delete"
                           >
                             <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                          </Button>
+                          </WriteButton>
                         );
                       }
 
                       return (
-                        <Button
+                        <WriteButton
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0"
@@ -604,7 +608,7 @@ export default function DealerCustomersPage() {
                           title="Archive"
                         >
                           <Archive className="h-3.5 w-3.5 text-orange-600" />
-                        </Button>
+                        </WriteButton>
                       );
                     })()}
                   </div>
@@ -755,7 +759,7 @@ export default function DealerCustomersPage() {
               >
                 {t("dealer.customers.dialog.cancel")}
               </Button>
-              <Button
+              <WriteButton
                 type="submit"
                 disabled={createMutation.isPending || updateMutation.isPending}
               >
@@ -764,7 +768,7 @@ export default function DealerCustomersPage() {
                   : editingCustomer
                     ? t("dealer.customers.dialog.update")
                     : t("dealer.customers.dialog.save")}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>

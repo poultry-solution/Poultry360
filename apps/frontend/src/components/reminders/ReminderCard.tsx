@@ -17,6 +17,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/common/components/ui/popover";
 import {
@@ -30,7 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/common/components/ui/alert-dialog";
 import { cn } from "@/common/lib/utils";
-import { useAuthStore } from "@/common/store/store";
+import { useAuthStore, useIsViewOnly } from "@/common/store/store";
 import {
   reminderErrorText,
   useActiveReminders,
@@ -149,6 +150,7 @@ export function ReminderCard({
 }) {
   const tr = useReminderText(module);
   const user = useAuthStore((s) => s.user);
+  const isViewOnly = useIsViewOnly();
   const myStaffId = user?.isStaff ? user.id : null;
   const dayWords = { today: tr("today"), tomorrow: tr("tomorrow"), yesterday: tr("yesterday") };
 
@@ -246,7 +248,7 @@ export function ReminderCard({
               <Bell className="h-4 w-4 text-gray-500" />
               {title ?? tr("title")}
             </h2>
-            <Button
+            <WriteButton
               size="sm"
               variant="outline"
               className="gap-1 border-green-200 hover:bg-green-50 hover:text-green-700"
@@ -257,7 +259,7 @@ export function ReminderCard({
             >
               <Plus className="h-4 w-4" />
               {tr("add")}
-            </Button>
+            </WriteButton>
           </div>
 
           {active.isLoading ? (
@@ -298,6 +300,7 @@ export function ReminderCard({
                           myStaffId={myStaffId}
                           dayWords={dayWords}
                           canChange={canChange(r)}
+                          isViewOnly={isViewOnly}
                           onDone={() => markDone(r)}
                           onSnooze={(iso) => snooze(r, iso)}
                           onEdit={() => {
@@ -342,14 +345,14 @@ export function ReminderCard({
                           {r.doneAt ? ` · ${formatWhen(r.doneAt, dayWords)}` : ""}
                         </p>
                       </div>
-                      <Button
+                      <WriteButton
                         size="sm"
                         variant="ghost"
                         disabled={busyId === r.id}
                         onClick={() => run(r.id, async () => void (await undoMutation.mutateAsync(r.id)))}
                       >
                         {tr("undo")}
-                      </Button>
+                      </WriteButton>
                     </li>
                   ))}
                 </ul>
@@ -405,6 +408,7 @@ function ReminderRow({
   myStaffId,
   dayWords,
   canChange,
+  isViewOnly,
   onDone,
   onSnooze,
   onEdit,
@@ -417,6 +421,7 @@ function ReminderRow({
   myStaffId: string | null;
   dayWords: { today: string; tomorrow: string; yesterday: string };
   canChange: boolean;
+  isViewOnly: boolean;
   onDone: () => void;
   onSnooze: (iso: string) => void;
   onEdit: () => void;
@@ -453,11 +458,11 @@ function ReminderRow({
       <button
         type="button"
         onClick={onDone}
-        disabled={busy}
+        disabled={busy || isViewOnly}
         aria-label={tr("markDone")}
-        title={tr("markDone")}
+        title={isViewOnly ? "View-only access — this login cannot make changes" : tr("markDone")}
         className={cn(
-          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
           late ? "border-red-400 hover:bg-red-50" : "border-gray-300 hover:border-green-600 hover:bg-green-50"
         )}
       >
@@ -498,30 +503,32 @@ function ReminderRow({
         </a>
       ) : null}
 
-      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="More" disabled={busy}>
-            <MoreVertical className="h-4 w-4" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-48 bg-white p-1">
-          <p className="px-2 py-1 text-xs text-muted-foreground">{tr("snooze")}</p>
-          {snoozeChoices().map((c) => (
-            <MenuButton key={c.key} onClick={() => pick(() => onSnooze(c.iso))}>
-              {tr(c.key)}
-            </MenuButton>
-          ))}
-          {canChange ? (
-            <>
-              <div className="my-1 h-px bg-gray-100" />
-              <MenuButton onClick={() => pick(onEdit)}>{tr("edit")}</MenuButton>
-              <MenuButton className="text-destructive" onClick={() => pick(onDelete)}>
-                {tr("delete")}
+      {isViewOnly ? null : (
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="More" disabled={busy}>
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-48 bg-white p-1">
+            <p className="px-2 py-1 text-xs text-muted-foreground">{tr("snooze")}</p>
+            {snoozeChoices().map((c) => (
+              <MenuButton key={c.key} onClick={() => pick(() => onSnooze(c.iso))}>
+                {tr(c.key)}
               </MenuButton>
-            </>
-          ) : null}
-        </PopoverContent>
-      </Popover>
+            ))}
+            {canChange ? (
+              <>
+                <div className="my-1 h-px bg-gray-100" />
+                <MenuButton onClick={() => pick(onEdit)}>{tr("edit")}</MenuButton>
+                <MenuButton className="text-destructive" onClick={() => pick(onDelete)}>
+                  {tr("delete")}
+                </MenuButton>
+              </>
+            ) : null}
+          </PopoverContent>
+        </Popover>
+      )}
     </li>
   );
 }

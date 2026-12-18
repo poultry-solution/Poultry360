@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BellPlus } from "lucide-react";
-import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { ReminderFormDialog, type ReminderLinkDefaults } from "./ReminderFormDialog";
 import { useReminderText, type ReminderModuleProp } from "./reminderCopy";
 
@@ -34,10 +34,10 @@ export function RemindMeButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant="outline" size={size} className={className} onClick={() => setOpen(true)}>
+      <WriteButton type="button" variant="outline" size={size} className={className} onClick={() => setOpen(true)}>
         <BellPlus className="mr-1.5 h-4 w-4" />
         {label ?? tr("remindMe")}
-      </Button>
+      </WriteButton>
       <ReminderFormDialog
         module={module}
         open={open}

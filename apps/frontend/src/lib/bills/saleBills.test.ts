@@ -98,7 +98,7 @@ describe("dealerSaleToBill", () => {
 });
 
 describe("hatchery eggSaleToBill", () => {
-  it("maps egg sale with a party and shows the running balance note", () => {
+  it("maps an egg sale with a party and labels it as a credit sale", () => {
     const bill = eggSaleToBill(
       {
         id: "egg1",
@@ -118,7 +118,7 @@ describe("hatchery eggSaleToBill", () => {
     expect(bill.lines).toEqual([
       { id: "egg1", name: "Table egg", quantity: 240, rate: 15, total: 3600 },
     ]);
-    expect(bill.totals).toEqual({ total: 3600, note: "Party balance now: रू 11,720" });
+    expect(bill.totals).toEqual({ total: 3600, note: "Credit sale — amount added to the party's account." });
     expect(bill.partyName).toBe("Gaurav Egg Suppliers");
     expect(bill.partyRows).toEqual([
       { label: "Phone", value: "9846200005" },
@@ -127,7 +127,7 @@ describe("hatchery eggSaleToBill", () => {
     expect(bill.fileName).toBe("Bill-HB-0001-Gaurav-Egg-Suppliers");
   });
 
-  it("renders a walk-in egg sale (no party, no balance note)", () => {
+  it("renders a walk-in egg sale and labels it as cash received", () => {
     const bill = eggSaleToBill(
       {
         id: "egg2",
@@ -141,7 +141,7 @@ describe("hatchery eggSaleToBill", () => {
     );
     expect(bill.partyName).toBe("Walk-in");
     expect(bill.partyRows).toEqual([]);
-    expect(bill.totals).toEqual({ total: 0, note: undefined });
+    expect(bill.totals).toEqual({ total: 0, note: "Cash received at the time of sale." });
     expect(bill.lines[0]).toMatchObject({ name: "Cracked", quantity: 10, rate: 0, total: 0 });
   });
 });
@@ -169,6 +169,7 @@ describe("hatchery parentSaleToBill", () => {
         id: "par1",
         name: "Parent birds",
         quantity: 51.6,
+        quantityUnit: "kg",
         rate: 360,
         total: 18576,
         extra: { birds: "12 male / 0 female", avgWeight: "4.30 kg" },
@@ -178,7 +179,7 @@ describe("hatchery parentSaleToBill", () => {
       { key: "birds", label: "Birds (M/F)" },
       { key: "avgWeight", label: "Avg weight" },
     ]);
-    expect(bill.totals).toEqual({ total: 18576, note: "Party balance now: रू 17,324" });
+    expect(bill.totals).toEqual({ total: 18576, note: "Credit sale — amount added to the party's account." });
   });
 });
 
@@ -203,7 +204,7 @@ describe("hatchery chickSaleToBill", () => {
       total: 71720,
     });
     expect(bill.extraColumns).toEqual([]);
-    expect(bill.totals.note).toBe("Party balance now: रू 25,720");
+    expect(bill.totals.note).toBe("Credit sale — amount added to the party's account.");
   });
 
   it("labels CULL chicks as cull (not 'grade CULL')", () => {
@@ -213,7 +214,7 @@ describe("hatchery chickSaleToBill", () => {
     );
     expect(bill.lines[0].name).toBe("Day-old chicks: cull");
     expect(bill.partyName).toBe("Walk-in");
-    expect(bill.totals.note).toBeUndefined();
+    expect(bill.totals.note).toBe("Cash received at the time of sale.");
   });
 });
 

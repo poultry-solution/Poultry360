@@ -31,11 +31,16 @@ const STAFF_ACCESS_MODULES: Record<StaffModule, {
   defaultPermissions: StaffPermission[];
   staffDescription: string;
   permissionDescription?: string;
+  // Flip to `true` to expose the "View only" toggle for this module.
+  // Backend already accepts `isViewOnly` for every tier; this gate just
+  // controls which tiers surface the owner-facing switch.
+  supportsViewOnly?: boolean;
 }> = {
   dealer: {
     businessLabel: "Feed Dealer",
     staffDescription: "Payroll staff records are managed elsewhere.",
     defaultPermissions: [],
+    supportsViewOnly: true,
     permissions: [
       { permission: "DEALER_VIEW_FINANCIAL_SUMMARIES", label: "Financial summaries", description: "Dashboard totals and Analytics" },
       { permission: "DEALER_VIEW_CASH_HISTORY", label: "Cash & Bank", description: "See cash and bank balances and all entries" },
@@ -164,7 +169,7 @@ export function StaffAccessPage({ module }: { module: StaffModule }) {
   const { data: staff = [], isLoading } = useStaffAccessUsers({ enabled: Boolean(user && !user.isStaff) });
   const create = useCreateStaffAccessUser();
   const update = useUpdateStaffAccessUser();
-  const [form, setForm] = useState({ name: "", phone: "", password: "", permissions: config.defaultPermissions });
+  const [form, setForm] = useState({ name: "", phone: "", password: "", permissions: config.defaultPermissions, isViewOnly: false });
   const [credentials, setCredentials] = useState<Record<string, { phone?: string; password?: string }>>({});
   const [editingMember, setEditingMember] = useState<StaffAccessUser | null>(null);
   const [resettingMember, setResettingMember] = useState<StaffAccessUser | null>(null);
@@ -199,7 +204,7 @@ export function StaffAccessPage({ module }: { module: StaffModule }) {
     event.preventDefault();
     try {
       await create.mutateAsync({ ...form, phone: normalizedPhone(form.phone) });
-      setForm({ name: "", phone: "", password: "", permissions: config.defaultPermissions });
+      setForm({ name: "", phone: "", password: "", permissions: config.defaultPermissions, isViewOnly: false });
       setShowPassword(false);
       setIsAddOpen(false);
       toast.success("Staff login account created");
@@ -316,13 +321,20 @@ export function StaffAccessPage({ module }: { module: StaffModule }) {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      member.isActive ? "bg-green-100 text-green-800" : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {member.isActive ? "Active" : "Turned off"}
-                  </span>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        member.isActive ? "bg-green-100 text-green-800" : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {member.isActive ? "Active" : "Turned off"}
+                    </span>
+                    {config.supportsViewOnly && member.isViewOnly ? (
+                      <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+                        View only
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="rounded-lg border">
@@ -343,14 +355,26 @@ export function StaffAccessPage({ module }: { module: StaffModule }) {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <ToggleSwitch
-                      checked={member.isActive}
-                      onChange={(checked) => update.mutate({ id: member.id, isActive: checked })}
-                      label={`Login active for ${member.name}`}
-                    />
-                    Login active
-                  </label>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <ToggleSwitch
+                        checked={member.isActive}
+                        onChange={(checked) => update.mutate({ id: member.id, isActive: checked })}
+                        label={`Login active for ${member.name}`}
+                      />
+                      Login active
+                    </label>
+                    {config.supportsViewOnly ? (
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <ToggleSwitch
+                          checked={member.isViewOnly}
+                          onChange={(checked) => update.mutate({ id: member.id, isViewOnly: checked })}
+                          label={`View only for ${member.name}`}
+                        />
+                        View only
+                      </label>
+                    ) : null}
+                  </div>
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"
@@ -442,6 +466,23 @@ export function StaffAccessPage({ module }: { module: StaffModule }) {
                 ))}
               </div>
             </div>
+            {config.supportsViewOnly ? (
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <label className="flex cursor-pointer items-start justify-between gap-4">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">View only</span>
+                    <span className="block text-xs text-muted-foreground">
+                      They can see everything allowed above, but cannot add, edit, or delete anything.
+                    </span>
+                  </span>
+                  <ToggleSwitch
+                    checked={form.isViewOnly}
+                    onChange={(checked) => setForm((current) => ({ ...current, isViewOnly: checked }))}
+                    label="View only access"
+                  />
+                </label>
+              </div>
+            ) : null}
             <DialogFooter className="gap-2 sm:gap-0">
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={create.isPending}>{create.isPending ? "Creating…" : "Create staff login"}</Button>

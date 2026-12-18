@@ -14,6 +14,8 @@ import { toast } from "sonner";
 
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 
 import { AccountFormModal } from "@/components/cashflow/AccountFormModal";
 import { CashflowDeleteConfirmDialog } from "@/components/cashflow/CashflowDeleteConfirmDialog";
@@ -33,6 +35,7 @@ type EditState =
   | { mode: "edit"; account: CashAccount };
 
 export default function DealerCashflowAccountsPage() {
+  const isViewOnly = useIsViewOnly();
   const [showArchived, setShowArchived] = useState(false);
   const accountsQ = useGetCashflowAccounts(showArchived);
   const create = useCreateBankAccount();
@@ -53,6 +56,7 @@ export default function DealerCashflowAccountsPage() {
   );
 
   async function handleRename(a: CashAccount) {
+    if (isViewOnly) return;
     const next = window.prompt("New account name", a.name);
     if (!next || next.trim() === a.name) return;
     try {
@@ -64,6 +68,7 @@ export default function DealerCashflowAccountsPage() {
   }
 
   async function handleArchiveToggle(a: CashAccount) {
+    if (isViewOnly) return;
     const archiving = a.archivedAt === null;
     try {
       await patch.mutateAsync({
@@ -99,9 +104,9 @@ export default function DealerCashflowAccountsPage() {
           </Link>
           <h1 className="text-xl font-semibold">Accounts</h1>
         </div>
-        <Button onClick={() => setModal({ mode: "add" })}>
+        <WriteButton onClick={() => setModal({ mode: "add" })}>
           Add bank account
-        </Button>
+        </WriteButton>
       </header>
 
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -144,7 +149,7 @@ export default function DealerCashflowAccountsPage() {
                     {formatCashAmount(a.balance)}
                   </span>
                   {a.type === "CASH" && (
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       onClick={() => setModal({ mode: "edit", account: a })}
@@ -153,11 +158,11 @@ export default function DealerCashflowAccountsPage() {
                     >
                       <Pencil className="mr-1 h-4 w-4" />
                       {a.openingBalanceSetAt ? "Recount cash" : "Set cash"}
-                    </Button>
+                    </WriteButton>
                   )}
                   {a.type === "BANK" && (
                     <div className="flex items-center gap-1">
-                      <Button
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => setModal({ mode: "edit", account: a })}
@@ -165,8 +170,8 @@ export default function DealerCashflowAccountsPage() {
                         aria-label="Edit opening balance"
                       >
                         <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
+                      </WriteButton>
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => handleRename(a)}
@@ -174,8 +179,8 @@ export default function DealerCashflowAccountsPage() {
                         aria-label="Rename"
                       >
                         <Type className="h-4 w-4" />
-                      </Button>
-                      <Button
+                      </WriteButton>
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => handleArchiveToggle(a)}
@@ -187,8 +192,8 @@ export default function DealerCashflowAccountsPage() {
                         ) : (
                           <Archive className="h-4 w-4" />
                         )}
-                      </Button>
-                      <Button
+                      </WriteButton>
+                      <WriteButton
                         variant="ghost"
                         size="sm"
                         onClick={() => setDeleteTarget(a)}
@@ -196,7 +201,7 @@ export default function DealerCashflowAccountsPage() {
                         aria-label="Delete"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </WriteButton>
                     </div>
                   )}
                 </div>

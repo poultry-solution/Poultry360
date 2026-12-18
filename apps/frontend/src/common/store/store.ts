@@ -69,6 +69,7 @@ export interface User {
   hatchery?: HatcheryBusiness | null; // Hatchery business info if user owns a hatchery
   farmer?: FarmerBusiness | null; // Farmer account summary when signed in as staff
   isStaff?: boolean;
+  isViewOnly?: boolean;
   permissions?: StaffPermission[];
   mustChangePassword?: boolean;
 }
@@ -267,6 +268,7 @@ export const useAuthStore = create<AuthState>()(
                 farmer: user.farmer || null,
                 company: user.company || null,
                 isStaff: true,
+                isViewOnly: !!user.isViewOnly,
                 permissions: user.permissions || [],
                 mustChangePassword: !!user.mustChangePassword,
               },
@@ -420,6 +422,7 @@ export const useAuthStore = create<AuthState>()(
                   farmer: response.user.farmer || null,
                   company: response.user.company || null,
                   isStaff: true,
+                  isViewOnly: !!response.user.isViewOnly,
                   permissions: response.user.permissions || [],
                   mustChangePassword: !!response.user.mustChangePassword,
                 },
@@ -501,6 +504,7 @@ export const useAuthStore = create<AuthState>()(
                   farmer: userData.farmer || null,
                   company: userData.company || null,
                   isStaff: true,
+                  isViewOnly: !!userData.isViewOnly,
                   permissions: userData.permissions || [],
                   mustChangePassword: !!userData.mustChangePassword,
                 },
@@ -655,6 +659,13 @@ export const useUser = () => {
 export const useIsAuthenticated = () => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   return isAuthenticated;
+};
+
+// True when the current actor is a staff user flagged view-only by the owner.
+// Use this to disable mutate buttons/forms with a tooltip; the backend blocks
+// writes server-side regardless, so this is UX only.
+export const useIsViewOnly = () => {
+  return useAuthStore((state) => !!state.user?.isViewOnly);
 };
 
 // Token refresh interceptor utility

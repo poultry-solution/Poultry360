@@ -53,7 +53,7 @@ export const authMiddleware = async (
     const sessionVersion = (decoded as any).sessionVersion;
     const staff = await prisma.staffUser.findUnique({
       where: { id: staffId },
-      select: { id: true, ownerId: true, accountRole: true, isActive: true, permissions: true, sessionVersion: true },
+      select: { id: true, ownerId: true, accountRole: true, isActive: true, isViewOnly: true, permissions: true, sessionVersion: true },
     });
     if (!staff || !staff.isActive || staff.sessionVersion !== sessionVersion) {
       return res.status(401).json({ code: "STAFF_SESSION_INVALID", message: "Staff session is no longer active" });
@@ -73,6 +73,35 @@ export const authMiddleware = async (
         message: "Staff access is currently disabled by the account owner.",
       });
     }
+
+    // View-only enforcement — any write attempt from a view-only staff is
+    // blocked here so new mutating endpoints are covered without per-route
+    // opt-in. The narrow allowlist is for POSTs that are session plumbing
+    // (sign out, token refresh, self password change/ack), device plumbing
+    // (push subscribe/unsubscribe so the staff still receives notifications
+    // they can read), or inbox state the staff's own UI auto-fires on open
+    // (mark-notification-read, mark-all-read — a view-only staff still has
+    // their own inbox they can clear). Endpoints that write business data
+    // are intentionally not here.
+    if (staff.isViewOnly && req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+      const path = (req.originalUrl || req.url || "").split("?")[0];
+      const isAllowed =
+        path.endsWith("/staff-auth/logout") ||
+        path.endsWith("/staff-auth/refresh-token") ||
+        path.endsWith("/staff-auth/change-password") ||
+        path.endsWith("/staff-auth/acknowledge-password") ||
+        path.endsWith("/push/subscribe") ||
+        path.endsWith("/push/unsubscribe") ||
+        path.endsWith("/notifications/read-all") ||
+        /\/notifications\/[^/]+\/read$/.test(path);
+      if (!isAllowed) {
+        return res.status(403).json({
+          code: "STAFF_VIEW_ONLY",
+          message: "View-only access: this staff login cannot make changes.",
+        });
+      }
+    }
+
     const business = await getAccountBusiness(staff.ownerId, staff.accountRole);
 
     // Operational controllers use the owner as their data scope. The actor

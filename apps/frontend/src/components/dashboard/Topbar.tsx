@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { User, Menu, Settings, LogOut, Bell, BellRing, CheckCheck, X, KeyRound } from "lucide-react";
+import { User, Menu, Settings, LogOut, Bell, BellRing, CheckCheck, X, KeyRound, Eye } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
 import { StaffChangePasswordDialog } from "@/components/staff/StaffChangePasswordDialog";
+import { useIsViewOnly } from "@/common/store/store";
 
 import {
   DropdownMenu,
@@ -58,6 +59,7 @@ export default function Topbar({ role, isCollapsed = false, onToggle }: TopbarPr
   const canUseNotifications = Boolean(user);
   const canUseOwnerSettings = user ? !user.isStaff : false;
   const isStaff = !!user?.isStaff;
+  const isViewOnly = useIsViewOnly();
   const [changePwOpen, setChangePwOpen] = useState(false);
 
   const { data: unreadData } = useGetUnreadCount({ enabled: canUseNotifications });
@@ -127,6 +129,16 @@ export default function Topbar({ role, isCollapsed = false, onToggle }: TopbarPr
 
       {/* Right Side Actions */}
       <div className="flex items-center gap-2">
+        {isViewOnly && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-1 text-[11px] font-medium text-blue-800 sm:px-2.5 sm:text-xs"
+            title="This login has view-only access. You can see data but cannot make changes."
+            aria-label="View-only access"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span className="hidden xs:inline sm:inline">View only</span>
+          </span>
+        )}
         {/* Each person (owner or staff login) sees only their own notifications. */}
         {canUseNotifications && <div className="relative">
           <Button

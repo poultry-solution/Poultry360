@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Badge } from "@/common/components/ui/badge";
 import { Package, Users, Receipt, Loader2, Clock, AlertCircle, Plus, Wallet } from "lucide-react";
 
@@ -19,7 +20,7 @@ import { useGetDealerProducts } from "@/fetchers/dealer/dealerProductQueries";
 import { useGetLedgerSummary } from "@/fetchers/dealer/dealerLedgerQueries";
 import { useI18n } from "@/i18n/useI18n";
 import { DateDisplay } from "@/common/components/ui/date-display";
-import { useAuthStore } from "@/common/store/store";
+import { useAuthStore, useIsViewOnly } from "@/common/store/store";
 import { SalesVsCollectedChart } from "@/components/dealer/SalesVsCollectedChart";
 import { ReminderCard } from "@/components/reminders/ReminderCard";
 import { RemindMeButton } from "@/components/reminders/RemindMeButton";
@@ -56,6 +57,7 @@ function HomeStat({
 export default function DealerHomePage() {
   const { t } = useI18n();
   const user = useAuthStore((state) => state.user);
+  const isViewOnly = useIsViewOnly();
   const canViewFinancialSummaries = !user?.isStaff || user.permissions?.includes("DEALER_VIEW_FINANCIAL_SUMMARIES");
 
   const formatCurrency = (amount: number) => `रू ${(Math.round(Number(amount || 0) * 100) / 100).toFixed(2)}`;
@@ -130,12 +132,19 @@ export default function DealerHomePage() {
             size="default"
             className="flex-1 md:flex-none gap-2 border-green-200 hover:bg-green-50 hover:text-green-700"
           />
-          <Link href="/dealer/dashboard/sales/new" className="flex-1 md:flex-none">
-            <Button className="w-full md:w-auto gap-2">
+          {isViewOnly ? (
+            <WriteButton className="flex-1 md:flex-none w-full md:w-auto gap-2">
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">{t("dealer.dashboard.buttons.addSale").split(" ")[0]}</span> {t("dealer.dashboard.buttons.addSale").split(" ").slice(1).join(" ")}
-            </Button>
-          </Link>
+            </WriteButton>
+          ) : (
+            <Link href="/dealer/dashboard/sales/new" className="flex-1 md:flex-none">
+              <Button className="w-full md:w-auto gap-2">
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">{t("dealer.dashboard.buttons.addSale").split(" ")[0]}</span> {t("dealer.dashboard.buttons.addSale").split(" ").slice(1).join(" ")}
+              </Button>
+            </Link>
+          )}
  
         </div>
       </div>

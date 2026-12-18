@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Label } from "@/common/components/ui/label";
 import { AppLoadingScreen } from "@/common/components/ui/loading-screen";
 import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
@@ -38,7 +39,7 @@ import {
 } from "@/common/components/ui/select";
 import { useSearchableCustomerSelect } from "@/hooks/useSearchableCustomerSelect";
 import { ACCOUNT_FEATURE_KEYS, useAccountFeature } from "@/fetchers/accountFeatureQueries";
-import { useAuthStore } from "@/common/store/store";
+import { useAuthStore, useIsViewOnly } from "@/common/store/store";
 import { useGetCashflowAccountOptions } from "@/fetchers/dealer/dealerCashflowQueries";
 import {
   BulkBroilerRowInput,
@@ -121,6 +122,7 @@ function Content() {
   const router = useRouter();
   const bulkCreate = useCreateBulkBroilerSales();
   const userId = useAuthStore((state) => state.user?.id);
+  const isViewOnly = useIsViewOnly();
   const draftKey = draftKeyFor(userId);
   const initial = useMemo(() => readDraft(draftKey), [draftKey]);
 
@@ -257,6 +259,7 @@ function Content() {
     }));
 
   const handleSave = async () => {
+    if (isViewOnly) return;
     if (!canSave) {
       setAttemptedSave(true);
       toast.error("Fix the highlighted rows before saving.");
@@ -626,13 +629,13 @@ function Content() {
             >
               Cancel
             </Button>
-            <Button
+            <WriteButton
               onClick={handleSave}
               disabled={saving || (attemptedSave && !canSave)}
               className="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 md:h-11 md:flex-initial md:px-6 md:text-base lg:h-12 lg:px-8 lg:text-lg"
             >
               {saving ? "Saving…" : `Save ${rows.length} sale${rows.length === 1 ? "" : "s"}`}
-            </Button>
+            </WriteButton>
           </div>
         </div>
       </div>

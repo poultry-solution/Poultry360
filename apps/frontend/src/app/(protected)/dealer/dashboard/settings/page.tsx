@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/common/components/ui/select";
 import { CALENDAR_TOGGLE_VISIBLE } from "@/common/config/calendar";
-import { useAuth } from "@/common/store/store";
+import { useAuth, useIsViewOnly } from "@/common/store/store";
 import { useState } from "react";
 import { toast } from "sonner";
 import axiosInstance from "@/common/lib/axios";
@@ -34,6 +34,7 @@ import {
 
 export default function SettingsPage() {
   const { user } = useAuth();
+  const isViewOnly = useIsViewOnly();
   const { t, language: uiLanguage, setLanguage } = useI18n();
   const [calendarType, setCalendarType] = useState<"AD" | "BS">(
     user?.calendarType || "AD"
@@ -49,9 +50,13 @@ export default function SettingsPage() {
     dealerSettingsData?.data?.paymentDirectionEnabled === true;
 
   const handleLanguageChange = async (newLanguage: string) => {
+    // Local UI language still switches instantly even for view-only — it's a
+    // client-side preference. Skip the server persist when view-only; the
+    // backend would 403 and toast red on an otherwise valid UX change.
+    const nextUiLanguage = newLanguage === "NEPALI" ? "ne" : "en";
+    setLanguage(nextUiLanguage);
+    if (isViewOnly) return;
     try {
-      const nextUiLanguage = newLanguage === "NEPALI" ? "ne" : "en";
-      setLanguage(nextUiLanguage);
       await axiosInstance.patch("/users/preferences", {
         language: newLanguage,
       });
@@ -62,6 +67,7 @@ export default function SettingsPage() {
   };
 
   const handleCalendarChange = async (newCalendar: string) => {
+    if (isViewOnly) return;
     try {
       await axiosInstance.patch("/users/preferences", {
         calendarType: newCalendar,
@@ -74,6 +80,7 @@ export default function SettingsPage() {
   };
 
   const handlePaymentDirectionChange = async (enabled: boolean) => {
+    if (isViewOnly) return;
     try {
       await updatePaymentDirection.mutateAsync(enabled);
       toast.success(t("settings.paymentDirectionUpdated"));
@@ -83,6 +90,7 @@ export default function SettingsPage() {
   };
 
   const handlePurchaseBillToggle = async () => {
+    if (isViewOnly) return;
     try {
       await updateAccountFeature.mutateAsync({
         featureKey: ACCOUNT_FEATURE_KEYS.DEALER_PURCHASE_BILL_UPLOAD,

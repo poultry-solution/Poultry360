@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
 import { X } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { ImageUpload } from "@/common/components/ui/image-upload";
@@ -405,14 +406,14 @@ export default function BulkReorderDialog({ open, onOpenChange }: BulkReorderDia
                       onChange={(e) => updateQuantity(si.product.id, e.target.value)}
                       className="w-24 h-8 text-sm text-right"
                     />
-                    <Button
+                    <WriteButton
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
                       onClick={() => removeItem(si.product.id)}
                     >
                       <X className="h-4 w-4" />
-                    </Button>
+                    </WriteButton>
                   </div>
                 </div>
               ))}
@@ -451,7 +452,7 @@ export default function BulkReorderDialog({ open, onOpenChange }: BulkReorderDia
             <DialogFooter className="gap-2">
               <Button variant="outline" onClick={() => setStep("select")} disabled={isBillUploading}>Back</Button>
               <Button variant="outline" onClick={handleClose} disabled={isBillUploading}>Cancel</Button>
-              <Button
+              <WriteButton
                 onClick={handleSubmit}
                 disabled={recordPurchaseMutation.isPending || isBillUploading || selectedItems.length === 0}
               >
@@ -460,7 +461,7 @@ export default function BulkReorderDialog({ open, onOpenChange }: BulkReorderDia
                   : recordPurchaseMutation.isPending
                     ? "Saving..."
                     : "Record Purchase"}
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </div>
         )}

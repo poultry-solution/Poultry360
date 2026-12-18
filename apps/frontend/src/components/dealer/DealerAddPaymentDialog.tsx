@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import {
@@ -78,6 +80,7 @@ export function DealerAddPaymentDialog({
   formatCurrency = defaultFormatCurrency,
 }: DealerAddPaymentDialogProps) {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [customerPopoverOpen, setCustomerPopoverOpen] = useState(false);
   const [amount, setAmount] = useState<number>(0);
@@ -130,6 +133,7 @@ export function DealerAddPaymentDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (amount <= 0) {
       toast.error(t("dealer.addPaymentDialog.messages.invalidAmount"));
       return;
@@ -364,13 +368,13 @@ export function DealerAddPaymentDialog({
             >
               {t("dealer.addPaymentDialog.cancel")}
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <WriteButton type="submit" disabled={isPending}>
               {isPending
                 ? t("dealer.addPaymentDialog.submitting")
                 : mode === "single"
                   ? t("dealer.addPaymentDialog.submitRecord")
                   : t("dealer.addPaymentDialog.submitAdd")}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </form>
       </DialogContent>

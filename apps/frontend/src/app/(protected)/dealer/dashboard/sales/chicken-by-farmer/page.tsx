@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bird, Users, Undo2, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Label } from "@/common/components/ui/label";
 import { Input } from "@/common/components/ui/input";
@@ -263,14 +264,14 @@ function ChickenSalesByFarmerContent() {
                           )}
                       </p>
                     </div>
-                    <Button
+                    <WriteButton
                       size="sm"
                       onClick={() => openSettlement(row)}
                       disabled={row.saleCount === 0}
                       title={row.saleCount === 0 ? "Record at least one broiler sale before settling" : undefined}
                     >
                       Settle broiler
-                    </Button>
+                    </WriteButton>
                   </div>
                   <div className="mt-3">
                     <FarmerFinancialBreakdown
@@ -435,9 +436,9 @@ function ChickenSalesByFarmerContent() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setSettlementTarget(null)}>Cancel</Button>
-            <Button onClick={openSaveConfirm} disabled={createSettlement.isPending || !settlementAmounts || settlementAmounts.margin < 0 || settlementAmounts.margin > settlementAmounts.proceeds}>
+            <WriteButton onClick={openSaveConfirm} disabled={createSettlement.isPending || !settlementAmounts || settlementAmounts.margin < 0 || settlementAmounts.margin > settlementAmounts.proceeds}>
               {createSettlement.isPending ? "Saving…" : "Save settlement"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -495,7 +496,7 @@ function ChickenSalesByFarmerContent() {
                           </p>
                         </div>
                       </button>
-                      <Button
+                      <WriteButton
                         variant="outline"
                         size="sm"
                         onClick={() => setReverseTarget(settlement)}
@@ -503,7 +504,7 @@ function ChickenSalesByFarmerContent() {
                       >
                         <Undo2 className="mr-2 h-4 w-4" />
                         Reverse
-                      </Button>
+                      </WriteButton>
                     </div>
                     {expanded && (
                       <div className="space-y-3 border-t p-3">
