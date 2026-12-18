@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Label } from "@/common/components/ui/label";
 import { NepaliDatePicker } from "@/common/components/ui/nepali-date-picker";
 import {
@@ -47,7 +48,7 @@ import {
   convertADtoBS,
   toNepalDayAd,
 } from "@/common/lib/nepali-date";
-import { useAuth } from "@/common/store/store";
+import { useAuth, useIsViewOnly } from "@/common/store/store";
 import { CashflowNoAccess } from "@/components/hatchery/CashflowNoAccess";
 
 function thisMonthBsRange() {
@@ -81,6 +82,7 @@ function useOpeningBalanceBannerDismissed(): [boolean, () => void] {
 }
 
 function HatcheryCashflowPageContent() {
+  const isViewOnly = useIsViewOnly();
   const [range, setRange] = useState(thisMonthBsRange);
   const [cashCountOpen, setCashCountOpen] = useState(false);
   const [dir, setDir] = useState<"IN" | "OUT" | null>(null);
@@ -124,6 +126,7 @@ function HatcheryCashflowPageContent() {
 
   async function confirmDelete(password: string) {
     if (!deleteTarget) return;
+    if (isViewOnly) return;
     setPendingDelete(deleteTarget.id);
     try {
       await del.mutateAsync({ id: deleteTarget.id, password });
@@ -166,14 +169,14 @@ function HatcheryCashflowPageContent() {
               </p>
             </div>
             <div className="flex items-center gap-2 self-end sm:self-auto">
-              <Button
+              <WriteButton
                 type="button"
                 size="sm"
                 onClick={() => setCashCountOpen(true)}
                 disabled={!cashAccount}
               >
                 Set cash
-              </Button>
+              </WriteButton>
               <Button
                 type="button"
                 variant="ghost"
@@ -193,7 +196,7 @@ function HatcheryCashflowPageContent() {
       <Card>
         <CardContent className="py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <WriteButton
               type="button"
               onClick={() => setDir("IN")}
               disabled={accounts.length === 0}
@@ -201,8 +204,8 @@ function HatcheryCashflowPageContent() {
             >
               <ArrowDownLeft className="mr-1 h-4 w-4" />
               Cash in
-            </Button>
-            <Button
+            </WriteButton>
+            <WriteButton
               type="button"
               variant="destructive"
               onClick={() => setDir("OUT")}
@@ -210,8 +213,8 @@ function HatcheryCashflowPageContent() {
             >
               <ArrowUpRight className="mr-1 h-4 w-4" />
               Cash out
-            </Button>
-            <Button
+            </WriteButton>
+            <WriteButton
               type="button"
               variant="outline"
               onClick={() => setTransferOpen(true)}
@@ -224,7 +227,7 @@ function HatcheryCashflowPageContent() {
             >
               <ArrowRightLeft className="mr-1 h-4 w-4" />
               Transfer
-            </Button>
+            </WriteButton>
 
             <div className="flex w-full items-center justify-end gap-2 sm:ml-auto sm:w-auto">
               <Button
@@ -308,6 +311,7 @@ function HatcheryCashflowPageContent() {
         defaultAccountId={cashId}
         submitting={addMovement.isPending}
         onSubmit={async (input) => {
+          if (isViewOnly) return;
           try {
             await addMovement.mutateAsync(input);
             toast.success("Entry saved");
@@ -327,6 +331,7 @@ function HatcheryCashflowPageContent() {
         accounts={accounts}
         submitting={transfer.isPending}
         onSubmit={async (input) => {
+          if (isViewOnly) return;
           try {
             await transfer.mutateAsync(input);
             toast.success("Transfer saved");
@@ -373,6 +378,7 @@ function HatcheryCashflowPageContent() {
         }
         onSubmit={async (input) => {
           if (!cashAccount) return;
+          if (isViewOnly) return;
           try {
             await patchAccount.mutateAsync({
               id: cashAccount.id,

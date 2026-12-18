@@ -52,6 +52,7 @@ const STAFF_ACCESS_MODULES: Record<StaffModule, {
     staffDescription: "Payroll staff records are managed elsewhere.",
     defaultPermissions: ["HATCHERY_MANAGE_OPERATIONS"],
     permissionDescription: "Hatchery operations access is included with every staff login. Choose any additional areas this staff member needs.",
+    supportsViewOnly: true,
     permissions: [
       { permission: "HATCHERY_VIEW_ANALYTICS", label: "Analytics", description: "Hatchery dashboard and analytics data" },
       { permission: "HATCHERY_VIEW_STAFF_MANAGEMENT", label: "Staff salary management", description: "View and manage payroll staff records" },

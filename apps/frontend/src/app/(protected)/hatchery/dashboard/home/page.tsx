@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Egg,
   Layers,
@@ -21,6 +22,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { useAuthStore } from "@/common/store/store";
 import { formatBSLong, getNepalTodayAd, toNepalDayAd } from "@/common/lib/nepali-date";
@@ -300,6 +302,7 @@ function TodaysWork({
 }
 
 function HatcheryHomeContent() {
+  const router = useRouter();
   const { user } = useAuthStore();
   // Charts read analytics data: owners always, staff only with the analytics permission.
   const canViewAnalytics = !user?.isStaff || Boolean(user.permissions?.includes("HATCHERY_VIEW_ANALYTICS"));
@@ -340,12 +343,13 @@ function HatcheryHomeContent() {
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Welcome, {user?.name ?? "User"}</h1>
           <p className="text-sm text-muted-foreground md:text-base">{todayLabel}</p>
         </div>
-        <Link href="/hatchery/dashboard/incubations?new=1">
-          <Button className="w-full gap-2 bg-green-600 text-white hover:bg-green-700 md:w-auto">
-            <Plus className="h-4 w-4" />
-            Start incubation
-          </Button>
-        </Link>
+        <WriteButton
+          className="w-full gap-2 bg-green-600 text-white hover:bg-green-700 md:w-auto"
+          onClick={() => router.push("/hatchery/dashboard/incubations?new=1")}
+        >
+          <Plus className="h-4 w-4" />
+          Start incubation
+        </WriteButton>
       </div>
 
       {/* Left: today's work and numbers. Right: reminders, which can get long,

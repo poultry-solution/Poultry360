@@ -6,6 +6,8 @@ import { CartesianGrid, ComposedChart, Line, XAxis, YAxis, Bar } from "recharts"
 import { AlertTriangle, Loader2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { Input } from "@/common/components/ui/input";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
@@ -71,12 +73,14 @@ function Tile({ label, value, sub, tone = "" }: { label: string; value: string; 
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
 function SettingsStrip({ batchId, data, closed }: { batchId: string; data: HatcheryChickCost; closed: boolean }) {
+  const isViewOnly = useIsViewOnly();
   const [open, setOpen] = useState(false);
   const [weeks, setWeeks] = useState(String(data.settings.plannedSellAgeWeeks));
   const [spent, setSpent] = useState(String(data.settings.expectedSpentBirdValue || ""));
   const save = useUpdateHatcheryCostSettings(batchId);
 
   const submit = async () => {
+    if (isViewOnly) return;
     try {
       await save.mutateAsync({
         plannedSellAgeWeeks: weeks.trim() === "" ? null : Number(weeks),
@@ -98,10 +102,10 @@ function SettingsStrip({ batchId, data, closed }: { batchId: string; data: Hatch
           <b>{rsWhole(data.settings.expectedSpentBirdValue)}</b>
           {closed && <span className="text-gray-500"> · Closed: final numbers use real sales</span>}
         </p>
-        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <WriteButton size="sm" variant="outline" onClick={() => setOpen(true)}>
           <Settings2 className="mr-1.5 h-4 w-4" />
           Change
-        </Button>
+        </WriteButton>
       </div>
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Chick cost settings">
         <ModalContent>
@@ -125,10 +129,10 @@ function SettingsStrip({ batchId, data, closed }: { batchId: string; data: Hatch
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={save.isPending}>
+          <WriteButton onClick={submit} disabled={save.isPending}>
             {save.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             Save
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </>

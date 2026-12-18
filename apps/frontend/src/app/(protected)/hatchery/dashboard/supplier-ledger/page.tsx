@@ -9,7 +9,9 @@ import {
   CardDescription,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import { Label } from "@/common/components/ui/label";
 import { Badge } from "@/common/components/ui/badge";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
@@ -139,6 +141,7 @@ const emptyLineItem = (category: HatcheryPurchaseCategory): AddPurchaseItem & {
 // ==================== PAGE ====================
 
 export default function HatcherySupplierLedgerPage() {
+  const isViewOnly = useIsViewOnly();
   const SUPPLIER_PAGE_LIMIT = 10;
   const TRANSACTION_PAGE_LIMIT = 10;
   const { isEnabled: isSelfFeedEnabled } = useAccountFeature(
@@ -539,6 +542,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleSaveSupplier = async () => {
+    if (isViewOnly) return;
     if (supplierModalMode === "add") return handleCreateSupplier();
     if (!supplierForm.name.trim()) {
       toast.error("Supplier name is required");
@@ -561,6 +565,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleCreateSupplier = async () => {
+    if (isViewOnly) return;
     if (!supplierForm.name.trim()) {
       toast.error("Supplier name is required");
       return;
@@ -624,6 +629,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleSetOpeningBalance = async () => {
+    if (isViewOnly) return;
     if (!openingBalanceForm.amount) {
       toast.error("Amount is required");
       return;
@@ -644,6 +650,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleAddPurchase = async () => {
+    if (isViewOnly) return;
     if (isPurchaseBillUploading) {
       toast.error("Please wait for the bill image to finish uploading");
       return;
@@ -704,6 +711,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleAddPayment = async () => {
+    if (isViewOnly) return;
     if (!paymentForm.amount || Number(paymentForm.amount) <= 0) {
       toast.error("Payment amount must be > 0");
       return;
@@ -728,6 +736,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleDeleteTxn = async () => {
+    if (isViewOnly) return;
     if (!deleteTxnPassword) { toast.error("Password required"); return; }
     if (!txnToDelete) return;
     // Belt-and-braces: if `activeSupplierId` was somehow cleared while the
@@ -750,6 +759,7 @@ export default function HatcherySupplierLedgerPage() {
   };
 
   const handleDeleteSupplier = async () => {
+    if (isViewOnly) return;
     try {
       await deleteSupplier.mutateAsync(activeSupplierId);
       toast.success("Supplier deleted");
@@ -896,10 +906,10 @@ export default function HatcherySupplierLedgerPage() {
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <BusinessDownloadDialog title="suppliers" fileName="hatchery-suppliers" getData={downloadSuppliers} hasDateFilter={false} />
-          <Button onClick={openAddSupplier}>
+          <WriteButton onClick={openAddSupplier}>
             <Plus className="mr-2 h-4 w-4" />
             Add Supplier
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -1037,14 +1047,14 @@ export default function HatcherySupplierLedgerPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={() => setIsAddPurchaseOpen(true)} className="flex-1 sm:flex-none">
+                  <WriteButton onClick={() => setIsAddPurchaseOpen(true)} className="flex-1 sm:flex-none">
                     <Plus className="mr-1 h-4 w-4" />
                     Purchase
-                  </Button>
-                  <Button variant="outline" onClick={() => setIsAddPaymentOpen(true)} className="flex-1 sm:flex-none">
+                  </WriteButton>
+                  <WriteButton variant="outline" onClick={() => setIsAddPaymentOpen(true)} className="flex-1 sm:flex-none">
                     <Wallet className="mr-1 h-4 w-4" />
                     Pay
-                  </Button>
+                  </WriteButton>
                   {activeSupplier ? (
                     <BusinessDownloadDialog
                       title={`${activeSupplier.name} statement`}
@@ -1069,18 +1079,24 @@ export default function HatcherySupplierLedgerPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48 bg-white border shadow-lg">
-                      <DropdownMenuItem onClick={openEditSupplier}>
+                      <DropdownMenuItem
+                        onClick={() => { if (isViewOnly) return; openEditSupplier(); }}
+                        className={isViewOnly ? "pointer-events-none opacity-50" : ""}
+                      >
                         <Pencil className="mr-2 h-4 w-4" />
                         Edit details
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={openOpeningBalanceModal}>
+                      <DropdownMenuItem
+                        onClick={() => { if (isViewOnly) return; openOpeningBalanceModal(); }}
+                        className={isViewOnly ? "pointer-events-none opacity-50" : ""}
+                      >
                         <Wallet className="mr-2 h-4 w-4" />
                         Opening balance
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        onClick={() => setIsDeleteSupplierOpen(true)}
-                        className="text-red-600 focus:text-red-600"
+                        onClick={() => { if (isViewOnly) return; setIsDeleteSupplierOpen(true); }}
+                        className={`text-red-600 focus:text-red-600 ${isViewOnly ? "pointer-events-none opacity-50" : ""}`}
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
                         Delete supplier
@@ -1260,14 +1276,14 @@ export default function HatcherySupplierLedgerPage() {
           <Button variant="outline" onClick={() => setIsAddSupplierOpen(false)}>
             Cancel
           </Button>
-          <Button
+          <WriteButton
             onClick={handleSaveSupplier}
             disabled={createSupplier.isPending || updateSupplier.isPending}
           >
             {createSupplier.isPending || updateSupplier.isPending
               ? "Saving…"
               : "Save"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1409,12 +1425,12 @@ export default function HatcherySupplierLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             onClick={handleSetOpeningBalance}
             disabled={setOpeningBalance.isPending}
           >
             {setOpeningBalance.isPending ? "Saving…" : "Save"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1663,8 +1679,7 @@ export default function HatcherySupplierLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
-           
+          <WriteButton
             onClick={handleAddPurchase}
             disabled={addPurchase.isPending || isPurchaseBillUploading}
           >
@@ -1673,7 +1688,7 @@ export default function HatcherySupplierLedgerPage() {
               : addPurchase.isPending
                 ? "Saving..."
                 : "Record Purchase"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1755,13 +1770,12 @@ export default function HatcherySupplierLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
-           
+          <WriteButton
             onClick={handleAddPayment}
             disabled={addPayment.isPending}
           >
             {addPayment.isPending ? "Saving..." : "Record Payment"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1801,13 +1815,13 @@ export default function HatcherySupplierLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             onClick={handleDeleteTxn}
             disabled={deleteTxn.isPending}
           >
             {deleteTxn.isPending ? "Deleting..." : "Delete"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -1831,13 +1845,13 @@ export default function HatcherySupplierLedgerPage() {
           >
             Cancel
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             onClick={handleDeleteSupplier}
             disabled={deleteSupplier.isPending}
           >
             {deleteSupplier.isPending ? "Deleting..." : "Delete Supplier"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </div>
@@ -1874,8 +1888,12 @@ function SummaryCard({
 
 /** Small icon button for table rows: grey, red on hover when `danger`. */
 function iconButton(label: string, onClick: () => void, icon: React.ReactNode, danger = false) {
+  // Danger buttons are deletes — route through WriteButton so they auto-disable
+  // for view-only staff. Non-danger (e.g. "View purchase") stays a plain Button
+  // because reads must remain clickable even in view-only mode.
+  const ButtonComp = danger ? WriteButton : Button;
   return (
-    <Button
+    <ButtonComp
       variant="ghost"
       size="sm"
       aria-label={label}
@@ -1887,7 +1905,7 @@ function iconButton(label: string, onClick: () => void, icon: React.ReactNode, d
       }}
     >
       {icon}
-    </Button>
+    </ButtonComp>
   );
 }
 

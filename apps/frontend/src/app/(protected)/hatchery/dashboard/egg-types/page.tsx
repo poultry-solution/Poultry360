@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, CheckCircle, Loader2, Tag } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import {
   useHatcheryEggTypes,
   useCreateHatcheryEggType,
@@ -21,6 +23,7 @@ function errorText(err: any, fallback: string) {
 }
 
 export default function HatcheryEggTypesPage() {
+  const isViewOnly = useIsViewOnly();
   const { data: types = [], isLoading } = useHatcheryEggTypes();
   // Read only: eggs of each type in stock across all batches.
   const { data: stockRes } = useHatcheryEggInventory({ page: 1, limit: 500 });
@@ -45,6 +48,7 @@ export default function HatcheryEggTypesPage() {
   }, [stockRes?.data]);
 
   async function handleCreate(isHatchable: boolean) {
+    if (isViewOnly) return;
     if (!newName.trim() || createMutation.isPending) return;
     setFormError(null);
     try {
@@ -56,6 +60,7 @@ export default function HatcheryEggTypesPage() {
   }
 
   async function handleUpdate() {
+    if (isViewOnly) return;
     if (!editingId || !editingName.trim() || updateMutation.isPending) return;
     setFormError(null);
     try {
@@ -68,6 +73,7 @@ export default function HatcheryEggTypesPage() {
   }
 
   async function handleDelete(id: string) {
+    if (isViewOnly) return;
     setFormError(null);
     try {
       await deleteMutation.mutateAsync(id);
@@ -131,7 +137,7 @@ export default function HatcheryEggTypesPage() {
         if (deleteConfirmId === row.id) {
           return (
             <div className="flex justify-end gap-1.5">
-              <Button
+              <WriteButton
                 size="sm"
                 variant="destructive"
                 className="h-7 px-2 text-xs"
@@ -139,7 +145,7 @@ export default function HatcheryEggTypesPage() {
                 disabled={deleteMutation.isPending}
               >
                 {deleteMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-              </Button>
+              </WriteButton>
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setDeleteConfirmId(null)}>
                 Cancel
               </Button>
@@ -150,9 +156,9 @@ export default function HatcheryEggTypesPage() {
         if (editingId === row.id) {
           return (
             <div className="flex justify-end gap-1.5">
-              <Button size="sm" className="h-7 px-2 text-xs" onClick={handleUpdate} disabled={updateMutation.isPending}>
+              <WriteButton size="sm" className="h-7 px-2 text-xs" onClick={handleUpdate} disabled={updateMutation.isPending}>
                 {updateMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
-              </Button>
+              </WriteButton>
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setEditingId(null)}>
                 Cancel
               </Button>
@@ -167,7 +173,9 @@ export default function HatcheryEggTypesPage() {
               className={iconButton}
               aria-label="Rename"
               title="Rename"
+              disabled={isViewOnly}
               onClick={() => {
+                if (isViewOnly) return;
                 setEditingId(row.id);
                 setEditingName(row.name);
                 setDeleteConfirmId(null);
@@ -183,7 +191,9 @@ export default function HatcheryEggTypesPage() {
                 className={`${iconButton} hover:bg-red-50 hover:text-red-600`}
                 aria-label="Delete"
                 title="Delete"
+                disabled={isViewOnly}
                 onClick={() => {
+                  if (isViewOnly) return;
                   setDeleteConfirmId(row.id);
                   setEditingId(null);
                 }}
@@ -231,7 +241,7 @@ export default function HatcheryEggTypesPage() {
               className="h-10"
             />
           </label>
-          <Button type="submit" className="h-10" disabled={!newName.trim() || createMutation.isPending}>
+          <WriteButton type="submit" className="h-10" disabled={!newName.trim() || createMutation.isPending}>
             {createMutation.isPending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -243,9 +253,9 @@ export default function HatcheryEggTypesPage() {
                 Add
               </>
             )}
-          </Button>
+          </WriteButton>
           {!hatchableExists && (
-            <Button
+            <WriteButton
               type="button"
               variant="outline"
               className="h-10 border-green-300 text-green-700 hover:bg-green-50"
@@ -254,7 +264,7 @@ export default function HatcheryEggTypesPage() {
             >
               <CheckCircle className="h-4 w-4" />
               Add as hatchable
-            </Button>
+            </WriteButton>
           )}
         </div>
         {!hatchableExists && (

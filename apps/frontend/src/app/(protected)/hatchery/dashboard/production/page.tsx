@@ -10,6 +10,7 @@ import {
 import { AccountFeatureGuard } from "@/components/features/AccountFeatureGuard";
 import { ACCOUNT_FEATURE_KEYS } from "@/fetchers/accountFeatureQueries";
 import { useI18n } from "@/i18n/useI18n";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function HatcheryProductionPage() {
   return (
@@ -24,6 +25,7 @@ export default function HatcheryProductionPage() {
 
 function HatcheryProductionContent() {
   const { t } = useI18n();
+  const isViewOnly = useIsViewOnly();
   const [search, setSearch] = useState("");
   const { data, isLoading } = useGetHatcheryProduction({
     limit: 100,
@@ -42,6 +44,7 @@ function HatcheryProductionContent() {
       search={search}
       onSearchChange={setSearch}
       onRemove={async (run) => {
+        if (isViewOnly) return;
         try {
           await remove.mutateAsync(run.id);
           toast.success(t("production.toast.undone"));

@@ -5,6 +5,7 @@ import { formatBSLong, getNepalTodayAd, toNepalDayAd } from "@/common/lib/nepali
 import { useRouter } from "next/navigation";
 import { Plus, FlaskConical, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -33,7 +34,7 @@ import {
 } from "@/fetchers/hatchery/hatcheryIncubationQueries";
 import { useHatcheryBatches } from "@/fetchers/hatchery/hatcheryBatchQueries";
 import { useGetHatcheryAnalyticsIncubations } from "@/fetchers/hatchery/hatcheryAnalyticsQueries";
-import { useAuthStore } from "@/common/store/store";
+import { useAuthStore, useIsViewOnly } from "@/common/store/store";
 
 // Same words as the incubation detail page.
 const STAGE_LABELS: Record<IncubationStage, string> = {
@@ -99,6 +100,7 @@ function StagePreview({ parentBatchId }: { parentBatchId: string }) {
 
 export default function IncubationsPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [stageFilter, setStageFilter] = useState<IncubationStage | "">("");
   const [parentBatchFilter, setParentBatchFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -189,6 +191,7 @@ export default function IncubationsPage() {
   }
 
   async function handleCreate() {
+    if (isViewOnly) return;
     setFormError(null);
     if (!parentBatchId) return setFormError("Select a parent flock batch");
     if (!eggsSetCount || parseInt(eggsSetCount) <= 0)
@@ -274,10 +277,10 @@ export default function IncubationsPage() {
           </h1>
           <p className="mt-1 text-sm text-gray-500">Each batch of eggs set in the incubator, from setting to hatch.</p>
         </div>
-        <Button onClick={() => setShowCreate(true)}>
+        <WriteButton onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4" />
           New incubation
-        </Button>
+        </WriteButton>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -466,10 +469,10 @@ export default function IncubationsPage() {
             <Button variant="outline" onClick={resetCreate}>
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={createMutation.isPending}>
+            <WriteButton onClick={handleCreate} disabled={createMutation.isPending}>
               {createMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {createMutation.isPending ? "Saving..." : "Start incubation"}
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

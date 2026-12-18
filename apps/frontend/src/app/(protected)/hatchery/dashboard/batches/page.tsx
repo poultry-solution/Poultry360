@@ -19,6 +19,7 @@ import {
   DialogFooter,
 } from "@/common/components/ui/dialog";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -31,7 +32,7 @@ import {
 import { useGetHatcheryInventoryTable } from "@/fetchers/hatchery/hatcheryInventoryQueries";
 import { DataTable, type Column } from "@/common/components/ui/data-table";
 import { useGetHatcheryAnalyticsBatches } from "@/fetchers/hatchery/hatcheryAnalyticsQueries";
-import { useAuthStore } from "@/common/store/store";
+import { useAuthStore, useIsViewOnly } from "@/common/store/store";
 import { formatRupeesExact } from "@/common/lib/utils";
 
 /** Flock age from the start date, by Nepal day: "Week 32 (day 220)". */
@@ -61,6 +62,7 @@ interface PlacementRow {
 
 export default function HatcheryBatchesPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -147,6 +149,7 @@ export default function HatcheryBatchesPage() {
   }
 
   async function handleCreate() {
+    if (isViewOnly) return;
     setFormError(null);
     const validPlacements = placements.filter(
       (p) => p.inventoryItemId && p.quantity
@@ -257,10 +260,10 @@ export default function HatcheryBatchesPage() {
           </h1>
           <p className="mt-1 text-sm text-gray-500">Your parent flocks. Open one to record eggs, feed, deaths and sales.</p>
         </div>
-        <Button onClick={() => setShowCreate(true)}>
+        <WriteButton onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4" />
           New batch
-        </Button>
+        </WriteButton>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -455,13 +458,13 @@ export default function HatcheryBatchesPage() {
           </div>
 
           <DialogFooter>
-            <Button
+            <WriteButton
               onClick={handleCreate}
               disabled={createMutation.isPending}
             >
               {createMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {createMutation.isPending ? "Saving..." : "Start batch"}
-            </Button>
+            </WriteButton>
             <Button
               variant="outline"
               onClick={() => { setShowCreate(false); resetForm(); }}

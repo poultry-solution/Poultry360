@@ -6,7 +6,9 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, FileText, Plus, Trash2, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import {
   Dialog,
@@ -63,6 +65,7 @@ const TXN_TYPE_LABEL: Record<string, { label: string; color: string }> = {
 
 export default function HatcheryPartyDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const isViewOnly = useIsViewOnly();
   const [activeTab, setActiveTab] = useState<"ledger" | "payments">("ledger");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentForm, setPaymentForm] = useState({ date: "", amount: "", note: "" });
@@ -101,6 +104,7 @@ export default function HatcheryPartyDetailPage() {
 
   const handleAddPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!paymentForm.date || !paymentForm.amount) return;
     await addPayment.mutateAsync({
       date: paymentForm.date,
@@ -190,7 +194,7 @@ export default function HatcheryPartyDetailPage() {
       key: "id",
       label: "",
       render: (_, row) => (
-        <Button
+        <WriteButton
           variant="ghost"
           size="icon"
           className="text-red-500 hover:text-red-700"
@@ -199,7 +203,7 @@ export default function HatcheryPartyDetailPage() {
           }}
         >
           <Trash2 className="h-4 w-4" />
-        </Button>
+        </WriteButton>
       ),
     },
   ];
@@ -315,9 +319,9 @@ export default function HatcheryPartyDetailPage() {
       {activeTab === "payments" && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <Button size="sm" onClick={() => setShowPaymentModal(true)}>
+            <WriteButton size="sm" onClick={() => setShowPaymentModal(true)}>
               <Plus className="h-4 w-4 mr-1" /> Record Payment
-            </Button>
+            </WriteButton>
           </div>
           <DataTable
             columns={paymentColumns}
@@ -364,9 +368,10 @@ export default function HatcheryPartyDetailPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={!deletePassword || deletePayment.isPending}
+              disabled={!deletePassword || deletePayment.isPending || isViewOnly}
               onClick={async (event) => {
                 event.preventDefault();
+                if (isViewOnly) return;
                 if (!pendingDeletePayment || !deletePassword) return;
                 try {
                   await deletePayment.mutateAsync({
@@ -449,10 +454,10 @@ export default function HatcheryPartyDetailPage() {
               <Button type="button" variant="outline" onClick={() => setShowPaymentModal(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={addPayment.isPending}>
+              <WriteButton type="submit" disabled={addPayment.isPending}>
                 {addPayment.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
                 Save
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>

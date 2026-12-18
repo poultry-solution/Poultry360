@@ -6,7 +6,9 @@ import {
   CardContent,
 } from "@/common/components/ui/card";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import { Label } from "@/common/components/ui/label";
 import { Badge } from "@/common/components/ui/badge";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
@@ -94,6 +96,7 @@ const fmtStock = (n: number | string) =>
 // ==================== PAGE ====================
 
 export default function HatcheryInventoryPage() {
+  const isViewOnly = useIsViewOnly();
   const [activeTab, setActiveTab] = useState<HatcheryInventoryItemType | "ALL">(
     "ALL"
   );
@@ -203,6 +206,7 @@ export default function HatcheryInventoryPage() {
   // ==================== HANDLERS ====================
 
   const handleReorder = async () => {
+    if (isViewOnly) return;
     if (!reorderForm.quantity || Number(reorderForm.quantity) <= 0) {
       toast.error("Quantity must be > 0");
       return;
@@ -223,6 +227,7 @@ export default function HatcheryInventoryPage() {
   };
 
   const handleEdit = async () => {
+    if (isViewOnly) return;
     if (!selectedItem || !editForm.name.trim()) {
       toast.error("Name is required");
       return;
@@ -248,6 +253,7 @@ export default function HatcheryInventoryPage() {
 
   const handleDelete = async () => {
     if (!selectedItem) return;
+    if (isViewOnly) return;
     try {
       await deleteItem.mutateAsync(selectedItem.id);
       toast.success("Item removed");
@@ -258,6 +264,7 @@ export default function HatcheryInventoryPage() {
   };
 
   const handleCreateProduct = async () => {
+    if (isViewOnly) return;
     if (!productForm.name.trim() || !productForm.unit.trim()) {
       toast.error("Product name and unit are required");
       return;
@@ -364,7 +371,7 @@ export default function HatcheryInventoryPage() {
       render: (_value, row) => (
         <div className="flex items-center justify-end gap-1">
           {canReorder(row) && (
-            <Button
+            <WriteButton
               variant="ghost"
               size="sm"
               className="h-7 text-xs text-orange-600 hover:text-orange-700"
@@ -372,25 +379,25 @@ export default function HatcheryInventoryPage() {
             >
               <RefreshCw className="w-3 h-3 mr-1" />
               Reorder
-            </Button>
+            </WriteButton>
           )}
-          <Button
+          <WriteButton
             variant="ghost"
             size="sm"
             className="h-7 text-xs"
             onClick={() => openEdit(row)}
           >
             Edit
-          </Button>
+          </WriteButton>
           {Number(row.currentStock) === 0 && (
-            <Button
+            <WriteButton
               variant="ghost"
               size="sm"
               className="h-7 text-xs text-red-500 hover:text-red-600"
               onClick={() => openDelete(row)}
             >
               <Trash2 className="w-3 h-3" />
-            </Button>
+            </WriteButton>
           )}
         </div>
       ),
@@ -404,15 +411,16 @@ export default function HatcheryInventoryPage() {
     { key: "lotCount", label: "Production Lots", align: "right" },
     { key: "minStock", label: "Min Stock", align: "right", render: (value, row) => value == null ? "—" : `${fmtStock(value)} ${row.unit}` },
     { key: "__actions", label: "", align: "right", render: (_, row) => <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="sm" onClick={() => {
+      <WriteButton variant="ghost" size="sm" onClick={() => {
         setEditingProduct(row);
         setProductForm({ name: row.name, unit: row.unit, minStock: row.minStock == null ? "" : String(row.minStock) });
         setIsProductOpen(true);
-      }}>Edit</Button>
-      {Number(row.currentStock) === 0 && <Button variant="ghost" size="sm" className="text-red-500" onClick={async () => {
+      }}>Edit</WriteButton>
+      {Number(row.currentStock) === 0 && <WriteButton variant="ghost" size="sm" className="text-red-500" onClick={async () => {
+        if (isViewOnly) return;
         try { await archiveProduct.mutateAsync(row.id); toast.success("Product archived"); }
         catch (err: any) { toast.error(apiErrorText(err, "Failed to archive product")); }
-      }}><Trash2 className="h-3.5 w-3.5 mr-1" /> Archive</Button>}
+      }}><Trash2 className="h-3.5 w-3.5 mr-1" /> Archive</WriteButton>}
     </div> },
   ];
 
@@ -433,7 +441,7 @@ export default function HatcheryInventoryPage() {
         </div>
         <div className="flex gap-2">
           <BusinessDownloadDialog title="inventory" fileName="hatchery-inventory" getData={downloadInventory} hasDateFilter={false} buttonLabel="Download inventory" />
-          {activeTab === "SELF_MADE" && <Button onClick={() => { setEditingProduct(null); setProductForm({ name: "", unit: "kg", minStock: "" }); setIsProductOpen(true); }}><Plus className="h-4 w-4 mr-1" /> Add Product</Button>}
+          {activeTab === "SELF_MADE" && <WriteButton onClick={() => { setEditingProduct(null); setProductForm({ name: "", unit: "kg", minStock: "" }); setIsProductOpen(true); }}><Plus className="h-4 w-4 mr-1" /> Add Product</WriteButton>}
         </div>
       </div>
 
@@ -563,7 +571,7 @@ export default function HatcheryInventoryPage() {
         </ModalContent>
         <ModalFooter>
           <Button variant="outline" onClick={() => { setIsProductOpen(false); setEditingProduct(null); }}>Cancel</Button>
-          <Button onClick={handleCreateProduct} disabled={createProduct.isPending || updateProduct.isPending}>{createProduct.isPending || updateProduct.isPending ? "Saving..." : editingProduct ? "Save Changes" : "Create Product"}</Button>
+          <WriteButton onClick={handleCreateProduct} disabled={createProduct.isPending || updateProduct.isPending}>{createProduct.isPending || updateProduct.isPending ? "Saving..." : editingProduct ? "Save Changes" : "Create Product"}</WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -606,13 +614,13 @@ export default function HatcheryInventoryPage() {
           <Button variant="outline" onClick={() => setIsReorderOpen(false)}>
             Cancel
           </Button>
-          <Button
+          <WriteButton
             className="bg-orange-500 hover:bg-orange-600"
             onClick={handleReorder}
             disabled={reorderItem.isPending}
           >
             {reorderItem.isPending ? "Creating..." : "Create Reorder"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -660,13 +668,13 @@ export default function HatcheryInventoryPage() {
           <Button variant="outline" onClick={() => setIsEditOpen(false)}>
             Cancel
           </Button>
-          <Button
+          <WriteButton
             className="bg-orange-500 hover:bg-orange-600"
             onClick={handleEdit}
             disabled={updateItem.isPending}
           >
             {updateItem.isPending ? "Saving..." : "Save Changes"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
 
@@ -686,13 +694,13 @@ export default function HatcheryInventoryPage() {
           <Button variant="outline" onClick={() => setIsDeleteOpen(false)}>
             Cancel
           </Button>
-          <Button
+          <WriteButton
             variant="destructive"
             onClick={handleDelete}
             disabled={deleteItem.isPending}
           >
             {deleteItem.isPending ? "Removing..." : "Remove"}
-          </Button>
+          </WriteButton>
         </ModalFooter>
       </Modal>
     </div>

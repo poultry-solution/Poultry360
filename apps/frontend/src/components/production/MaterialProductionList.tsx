@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Factory, Plus, Undo2 } from "lucide-react";
 import { Badge } from "@/common/components/ui/badge";
 import { Button } from "@/common/components/ui/button";
@@ -64,6 +65,7 @@ export function MaterialProductionList({
   onSearchChange,
   onRemove,
 }: MaterialProductionListProps) {
+  const router = useRouter();
   const { t } = useI18n();
   const [selected, setSelected] = useState<MaterialProductionRun | null>(null);
   const [deleteRun, setDeleteRun] = useState<MaterialProductionRun | null>(null);
@@ -86,11 +88,9 @@ export function MaterialProductionList({
             </p>
           </div>
         </div>
-        <WriteButton asChild>
-          <Link href={newHref}>
-            <Plus className="mr-1 h-4 w-4" />
-            {t("production.list.add")}
-          </Link>
+        <WriteButton onClick={() => router.push(newHref)}>
+          <Plus className="mr-1 h-4 w-4" />
+          {t("production.list.add")}
         </WriteButton>
       </div>
 

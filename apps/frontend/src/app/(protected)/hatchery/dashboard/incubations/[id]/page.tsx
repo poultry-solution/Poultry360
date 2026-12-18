@@ -15,7 +15,9 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
 import { DataTable, type Column } from "@/common/components/ui/data-table";
@@ -391,7 +393,7 @@ function WhereWeAre({ batch, label, day }: { batch: any; label: string; day: num
 
 function SaveButton({ pending, disabled, children }: { pending: boolean; disabled: boolean; children: React.ReactNode }) {
   return (
-    <Button type="submit" disabled={disabled} className="h-10 w-full sm:w-auto">
+    <WriteButton type="submit" disabled={disabled} className="h-10 w-full sm:w-auto">
       {pending ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -400,7 +402,7 @@ function SaveButton({ pending, disabled, children }: { pending: boolean; disable
       ) : (
         children
       )}
-    </Button>
+    </WriteButton>
   );
 }
 
@@ -414,6 +416,7 @@ const LOSS_LABEL: Record<string, { label: string; className: string }> = {
 // ─── Candling Tab ─────────────────────────────────────────────────────────────
 
 function CandlingTab({ batch, batchId }: { batch: any; batchId: string }) {
+  const isViewOnly = useIsViewOnly();
   const { data: losses, isLoading } = useIncubationLosses(batchId);
   const candlingMutation = useRecordCandling(batchId);
 
@@ -430,6 +433,7 @@ function CandlingTab({ batch, batchId }: { batch: any; batchId: string }) {
   const pct = (n: number) => (eggsSet > 0 ? `${((n / eggsSet) * 100).toFixed(1)}%` : "—");
 
   async function handleSubmit() {
+    if (isViewOnly) return;
     if (candlingMutation.isPending) return;
     setErr(null);
     if (!infertile && !earlyDead) return setErr("Enter infertile or early dead eggs");
@@ -562,6 +566,7 @@ function CandlingTab({ batch, batchId }: { batch: any; batchId: string }) {
 // ─── Transfer Tab ─────────────────────────────────────────────────────────────
 
 function TransferTab({ batch, batchId }: { batch: any; batchId: string }) {
+  const isViewOnly = useIsViewOnly();
   const transferMutation = useTransferToHatcher(batchId);
   const [date, setDate] = useState(getNepalTodayAd());
   const [err, setErr] = useState<string | null>(null);
@@ -573,6 +578,7 @@ function TransferTab({ batch, batchId }: { batch: any; batchId: string }) {
   const today = incubationDay(batch.startDate);
 
   async function handleTransfer() {
+    if (isViewOnly) return;
     if (transferMutation.isPending) return;
     setErr(null);
     try {
@@ -655,7 +661,7 @@ function TransferTab({ batch, batchId }: { batch: any; batchId: string }) {
                 e.preventDefault();
                 void handleTransfer();
               }}
-              disabled={transferMutation.isPending}
+              disabled={transferMutation.isPending || isViewOnly}
             >
               {transferMutation.isPending ? "Moving…" : "Yes, move eggs"}
             </AlertDialogAction>
@@ -669,6 +675,7 @@ function TransferTab({ batch, batchId }: { batch: any; batchId: string }) {
 // ─── Hatch Results Tab ────────────────────────────────────────────────────────
 
 function HatchResultsTab({ batch, batchId }: { batch: any; batchId: string }) {
+  const isViewOnly = useIsViewOnly();
   const { data: results, isLoading } = useHatchResults(batchId);
   const addMutation = useAddHatchResult(batchId);
   const deleteMutation = useDeleteHatchResult(batchId);
@@ -693,6 +700,7 @@ function HatchResultsTab({ batch, batchId }: { batch: any; batchId: string }) {
 
   async function handleDeleteHatchResult() {
     if (!existingHatchResult) return;
+    if (isViewOnly) return;
     try {
       await deleteMutation.mutateAsync(existingHatchResult.id);
       toast.success("Hatch result deleted. You can save a new one.");
@@ -709,6 +717,7 @@ function HatchResultsTab({ batch, batchId }: { batch: any; batchId: string }) {
   const isBalanced = enteredTotal > 0 && remainingEggs === 0;
 
   async function handleAdd() {
+    if (isViewOnly) return;
     if (addMutation.isPending) return;
     setErr(null);
     if (!isBalanced) {
@@ -781,7 +790,7 @@ function HatchResultsTab({ batch, batchId }: { batch: any; batchId: string }) {
               <p className="text-gray-600">If it is wrong, delete it and save again. This works only while no chick is sold.</p>
             </div>
             {existingHatchResult && (
-              <Button
+              <WriteButton
                 variant="outline"
                 size="sm"
                 className="shrink-0 border-red-200 text-red-700 hover:bg-red-50"
@@ -790,7 +799,7 @@ function HatchResultsTab({ batch, batchId }: { batch: any; batchId: string }) {
               >
                 <Trash2 className="mr-1 h-4 w-4" />
                 Delete result
-              </Button>
+              </WriteButton>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
@@ -818,7 +827,7 @@ function HatchResultsTab({ batch, batchId }: { batch: any; batchId: string }) {
             <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteHatchResult}
-              disabled={deleteMutation.isPending}
+              disabled={deleteMutation.isPending || isViewOnly}
               className="bg-red-600 hover:bg-red-700"
             >
               {deleteMutation.isPending ? "Deleting…" : "Delete result"}
@@ -935,9 +944,9 @@ function ChickStockTab({ batch, onSell }: { batch: any; onSell: () => void }) {
           <span className="font-semibold text-gray-900">{total.toLocaleString()}</span>
         </span>
         {total > 0 ? (
-          <Button size="sm" variant="outline" className="border-green-200 hover:bg-green-50 hover:text-green-700" onClick={onSell}>
+          <WriteButton size="sm" variant="outline" className="border-green-200 hover:bg-green-50 hover:text-green-700" onClick={onSell}>
             Sell chicks →
-          </Button>
+          </WriteButton>
         ) : null}
       </div>
     </div>
@@ -958,6 +967,7 @@ function GradeBadge({ grade }: { grade: ChickGrade }) {
 }
 
 function ChickSalesTab({ batchId, batch }: { batchId: string; batch: any }) {
+  const isViewOnly = useIsViewOnly();
   const { data: sales, isLoading } = useChickSales(batchId);
   const addMutation = useAddChickSale(batchId);
   const deleteMutation = useDeleteChickSale(batchId);
@@ -995,6 +1005,7 @@ function ChickSalesTab({ batchId, batch }: { batchId: string; batch: any }) {
     r.party?.name ?? (r.partyId ? parties.find((p) => p.id === r.partyId)?.name ?? "Party" : "Cash sale");
 
   async function handleAdd() {
+    if (isViewOnly) return;
     if (addMutation.isPending) return;
     setErr(null);
     if (countNum <= 0) return setErr("Enter how many chicks");
@@ -1022,6 +1033,7 @@ function ChickSalesTab({ batchId, batch }: { batchId: string; batch: any }) {
   }
 
   async function handleDelete(saleId: string) {
+    if (isViewOnly) return;
     try {
       await deleteMutation.mutateAsync(saleId);
       setConfirmDeleteId(null);
@@ -1034,7 +1046,7 @@ function ChickSalesTab({ batchId, batch }: { batchId: string; batch: any }) {
   const deleteControl = (r: ChickSale) =>
     confirmDeleteId === r.id ? (
       <div className="flex justify-end gap-1.5">
-        <Button
+        <WriteButton
           size="sm"
           variant="destructive"
           className="h-7 px-2 text-xs"
@@ -1042,7 +1054,7 @@ function ChickSalesTab({ batchId, batch }: { batchId: string; batch: any }) {
           onClick={() => handleDelete(r.id)}
         >
           {deleteMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-        </Button>
+        </WriteButton>
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setConfirmDeleteId(null)}>
           Cancel
         </Button>
@@ -1050,10 +1062,11 @@ function ChickSalesTab({ batchId, batch }: { batchId: string; batch: any }) {
     ) : (
       <button
         type="button"
-        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Delete sale"
         title="Delete"
-        onClick={() => setConfirmDeleteId(r.id)}
+        disabled={isViewOnly}
+        onClick={() => { if (isViewOnly) return; setConfirmDeleteId(r.id); }}
       >
         <Trash2 className="h-4 w-4" />
       </button>

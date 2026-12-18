@@ -79,9 +79,12 @@ export const authMiddleware = async (
     // opt-in. The narrow allowlist is for POSTs that are session plumbing
     // (sign out, token refresh, self password change/ack), device plumbing
     // (push subscribe/unsubscribe so the staff still receives notifications
-    // they can read), or inbox state the staff's own UI auto-fires on open
+    // they can read), inbox state the staff's own UI auto-fires on open
     // (mark-notification-read, mark-all-read — a view-only staff still has
-    // their own inbox they can clear). Endpoints that write business data
+    // their own inbox they can clear), or the in-app feedback popup (dismiss
+    // and submit — these save the staff's own feedback/UX state, not business
+    // data; without this, the popup re-triggers on every page load and the
+    // staff sees a red error on "Not now"). Endpoints that write business data
     // are intentionally not here.
     if (staff.isViewOnly && req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
       const path = (req.originalUrl || req.url || "").split("?")[0];
@@ -93,7 +96,9 @@ export const authMiddleware = async (
         path.endsWith("/push/subscribe") ||
         path.endsWith("/push/unsubscribe") ||
         path.endsWith("/notifications/read-all") ||
-        /\/notifications\/[^/]+\/read$/.test(path);
+        /\/notifications\/[^/]+\/read$/.test(path) ||
+        path.endsWith("/feedback/popup") ||
+        path.endsWith("/feedback/popup/dismiss");
       if (!isAllowed) {
         return res.status(403).json({
           code: "STAFF_VIEW_ONLY",

@@ -21,7 +21,9 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import { Badge } from "@/common/components/ui/badge";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -179,6 +181,7 @@ function isInitialPlacementExpense(expense: HatcheryBatchExpense) {
 export default function HatcheryBatchDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [activeTab, setActiveTab] = useState<Tab>("overview");
 
   const { data: batch, isLoading, error } = useHatcheryBatch(id);
@@ -195,6 +198,7 @@ export default function HatcheryBatchDetailPage() {
   const isClosed = batch?.status === "CLOSED";
 
   async function handleDeleteBatch() {
+    if (isViewOnly) return;
     setShowDeleteDialog(false);
     setActionError(null);
     const password = window.prompt(
@@ -266,16 +270,16 @@ export default function HatcheryBatchDetailPage() {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <RemindMeButton module="hatchery" link={{ hatcheryBatchId: batch.id }} className="h-9" />
             {batch.type === "PARENT_FLOCK" && (
-              <Button
+              <WriteButton
                 variant="outline"
                 className="h-9 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                 onClick={() => setShowShareModal(true)}
               >
                 <Share2 className="h-4 w-4 mr-1" />
                 Share
-              </Button>
+              </WriteButton>
             )}
-            <Button
+            <WriteButton
               variant="outline"
               className="border-red-300 text-red-700 hover:bg-red-50"
               onClick={() => setShowDeleteDialog(true)}
@@ -287,30 +291,30 @@ export default function HatcheryBatchDetailPage() {
                 <Trash2 className="h-4 w-4 mr-1" />
               )}
               Delete Batch
-            </Button>
-            <Button
+            </WriteButton>
+            <WriteButton
               variant="outline"
-              onClick={() => reopenMutation.mutate()}
+              onClick={() => { if (isViewOnly) return; reopenMutation.mutate(); }}
               disabled={reopenMutation.isPending}
             >
               <UnlockIcon className="h-4 w-4 mr-1" />
               Reopen
-            </Button>
+            </WriteButton>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <RemindMeButton module="hatchery" link={{ hatcheryBatchId: batch.id }} className="h-9" />
             {batch.type === "PARENT_FLOCK" && (
-              <Button
+              <WriteButton
                 variant="outline"
                 className="h-9 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
                 onClick={() => setShowShareModal(true)}
               >
                 <Share2 className="h-4 w-4 mr-1" />
                 Share
-              </Button>
+              </WriteButton>
             )}
-            <Button
+            <WriteButton
               variant="outline"
               className="border-red-300 text-red-700 hover:bg-red-50"
               onClick={() => setShowDeleteDialog(true)}
@@ -322,8 +326,8 @@ export default function HatcheryBatchDetailPage() {
                 <Trash2 className="h-4 w-4 mr-1" />
               )}
               Delete Batch
-            </Button>
-            <Button
+            </WriteButton>
+            <WriteButton
               variant="outline"
               className="border-gray-300 text-gray-700"
               onClick={() => setShowCloseDialog(true)}
@@ -331,7 +335,7 @@ export default function HatcheryBatchDetailPage() {
             >
               <LockIcon className="h-4 w-4 mr-1" />
               Close Batch
-            </Button>
+            </WriteButton>
           </div>
         )}
       </div>
@@ -438,9 +442,11 @@ export default function HatcheryBatchDetailPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
+                if (isViewOnly) return;
                 setShowCloseDialog(false);
                 closeMutation.mutate();
               }}
+              disabled={isViewOnly}
             >
               Close batch
             </AlertDialogAction>
@@ -608,6 +614,7 @@ function MortalityTab({
   currentFemale: number;
   initialParents: number;
 }) {
+  const isViewOnly = useIsViewOnly();
   const [page, setPage] = useState(1);
   const { data: mortalityRes, isLoading } = useHatcheryMortalities(batchId, { page, limit: 10 });
   const addMutation = useAddHatcheryMortality(batchId);
@@ -642,6 +649,7 @@ function MortalityTab({
   }, [page, totalPages]);
 
   async function handleAdd() {
+    if (isViewOnly) return;
     if (addMutation.isPending) return;
     setFormError(null);
     if (!date) return;
@@ -675,18 +683,19 @@ function MortalityTab({
   const renderDelete = (row: HatcheryBatchMortality) =>
     deleteId === row.id ? (
       <div className="flex justify-end gap-1.5">
-        <Button
+        <WriteButton
           size="sm"
           variant="destructive"
           className="h-7 px-2 text-xs"
           disabled={deleteMutation.isPending}
           onClick={async () => {
+            if (isViewOnly) return;
             await deleteMutation.mutateAsync(row.id);
             setDeleteId(null);
           }}
         >
           {deleteMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-        </Button>
+        </WriteButton>
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setDeleteId(null)}>
           Cancel
         </Button>
@@ -694,10 +703,11 @@ function MortalityTab({
     ) : (
       <button
         type="button"
-        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Delete record"
         title="Delete"
-        onClick={() => setDeleteId(row.id)}
+        disabled={isViewOnly}
+        onClick={() => { if (isViewOnly) return; setDeleteId(row.id); }}
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -809,7 +819,7 @@ function MortalityTab({
             <Input placeholder="e.g. Heat stress" value={note} onChange={(e) => setNote(e.target.value)} className="h-10" />
           </label>
           <div className="col-span-2 sm:col-span-1 lg:pt-5">
-            <Button type="submit" disabled={addMutation.isPending || totalEntered <= 0} className="h-10 w-full">
+            <WriteButton type="submit" disabled={addMutation.isPending || totalEntered <= 0} className="h-10 w-full">
               {addMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -821,7 +831,7 @@ function MortalityTab({
                   Add
                 </>
               )}
-            </Button>
+            </WriteButton>
           </div>
         </div>
         {formError && (
@@ -959,6 +969,7 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 }
 
 function ExpensesTab({ batchId }: { batchId: string }) {
+  const isViewOnly = useIsViewOnly();
   const [page, setPage] = useState(1);
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
   const { data: expenseRes, isLoading } = useHatcheryExpenses(batchId, {
@@ -1081,6 +1092,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
     (expenseType === "INVENTORY" ? Boolean(inventoryItemId && quantity) : Boolean(itemName && amount));
 
   async function handleAdd() {
+    if (isViewOnly) return;
     if (!canAdd) return;
     setFormError(null);
     try {
@@ -1155,18 +1167,19 @@ function ExpensesTab({ batchId }: { batchId: string }) {
       </span>
     ) : deleteId === row.id ? (
       <div className="flex justify-end gap-1.5">
-        <Button
+        <WriteButton
           size="sm"
           variant="destructive"
           className="h-7 px-2 text-xs"
           disabled={deleteMutation.isPending}
           onClick={async () => {
+            if (isViewOnly) return;
             await deleteMutation.mutateAsync(row.id);
             setDeleteId(null);
           }}
         >
           {deleteMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-        </Button>
+        </WriteButton>
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setDeleteId(null)}>
           Cancel
         </Button>
@@ -1174,10 +1187,11 @@ function ExpensesTab({ batchId }: { batchId: string }) {
     ) : (
       <button
         type="button"
-        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Delete expense"
         title="Delete"
-        onClick={() => setDeleteId(row.id)}
+        disabled={isViewOnly}
+        onClick={() => { if (isViewOnly) return; setDeleteId(row.id); }}
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -1391,7 +1405,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
                 <FieldLabel>Note (optional)</FieldLabel>
                 <Input placeholder="e.g. Morning feed" value={note} onChange={(e) => setNote(e.target.value)} className="h-10" />
               </label>
-              <Button type="submit" disabled={!canAdd} className="h-10">
+              <WriteButton type="submit" disabled={!canAdd} className="h-10">
                 {addMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1403,7 +1417,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
                     Add
                   </>
                 )}
-              </Button>
+              </WriteButton>
             </div>
 
             {/* Optional split — many hatcheries feed both groups together and
@@ -1529,7 +1543,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
                 <FieldLabel>Note (optional)</FieldLabel>
                 <Input placeholder="e.g. Paid in cash" value={note} onChange={(e) => setNote(e.target.value)} className="h-10" />
               </label>
-              <Button type="submit" disabled={!canAdd} className="col-span-2 h-10 sm:col-span-1">
+              <WriteButton type="submit" disabled={!canAdd} className="col-span-2 h-10 sm:col-span-1">
                 {addMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1541,7 +1555,7 @@ function ExpensesTab({ batchId }: { batchId: string }) {
                     Add
                   </>
                 )}
-              </Button>
+              </WriteButton>
             </div>
             {cashflowAccounts.some((a) => a.type === "BANK" && a.archivedAt === null) && (
               <div className="max-w-xs">
@@ -1671,6 +1685,7 @@ function EggProductionTab({
   batchId: string;
   batch: HatcheryBatchDetail;
 }) {
+  const isViewOnly = useIsViewOnly();
   const [page, setPage] = useState(1);
   const { data: productionRes, isLoading } = useHatcheryEggProductions(batchId, {
     page,
@@ -1702,6 +1717,7 @@ function EggProductionTab({
   }, [page, totalPages]);
 
   async function handleAdd() {
+    if (isViewOnly) return;
     if (addMutation.isPending) return;
     setFormError(null);
     const lines = eggTypes
@@ -1748,18 +1764,19 @@ function EggProductionTab({
   const renderDelete = (prod: HatcheryEggProduction) =>
     deleteId === prod.id ? (
       <div className="flex justify-end gap-1.5">
-        <Button
+        <WriteButton
           size="sm"
           variant="destructive"
           className="h-7 px-2 text-xs"
           disabled={deleteMutation.isPending}
           onClick={async () => {
+            if (isViewOnly) return;
             await deleteMutation.mutateAsync(prod.id);
             setDeleteId(null);
           }}
         >
           {deleteMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-        </Button>
+        </WriteButton>
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setDeleteId(null)}>
           Cancel
         </Button>
@@ -1767,10 +1784,11 @@ function EggProductionTab({
     ) : (
       <button
         type="button"
-        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Delete record"
         title="Delete"
-        onClick={() => setDeleteId(prod.id)}
+        disabled={isViewOnly}
+        onClick={() => { if (isViewOnly) return; setDeleteId(prod.id); }}
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -1875,7 +1893,7 @@ function EggProductionTab({
               <FieldLabel>Note (optional)</FieldLabel>
               <Input placeholder="e.g. Afternoon collection" value={note} onChange={(e) => setNote(e.target.value)} className="h-10" />
             </label>
-            <Button type="submit" disabled={addMutation.isPending || enteredTotal <= 0} className="col-span-2 h-10 sm:col-span-1">
+            <WriteButton type="submit" disabled={addMutation.isPending || enteredTotal <= 0} className="col-span-2 h-10 sm:col-span-1">
               {addMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1887,7 +1905,7 @@ function EggProductionTab({
                   Add
                 </>
               )}
-            </Button>
+            </WriteButton>
           </div>
         )}
         {formError && (
@@ -2015,6 +2033,7 @@ function SalesTab({
   currentFemale: number;
   eggStock: HatcheryEggStockRow[];
 }) {
+  const isViewOnly = useIsViewOnly();
   const { data: eggTypes = [] } = useHatcheryEggTypes();
   const [view, setView] = useState<"EGG" | "PARENT">("EGG");
   const [eggPage, setEggPage] = useState(1);
@@ -2118,6 +2137,7 @@ function SalesTab({
     !addParentSaleMutation.isPending && parentCount > 0 && Boolean(parentTotalWeight && parentRatePerKg);
 
   async function handleAddEggSale() {
+    if (isViewOnly) return;
     if (!canSellEggs) return;
     setEggFormError(null);
     try {
@@ -2142,6 +2162,7 @@ function SalesTab({
   }
 
   async function handleAddParentSale() {
+    if (isViewOnly) return;
     if (!canSellParents) return;
     setParentFormError(null);
     if (parentCount <= 0) {
@@ -2193,18 +2214,19 @@ function SalesTab({
   ) =>
     pendingId === id ? (
       <div className="flex justify-end gap-1.5">
-        <Button
+        <WriteButton
           size="sm"
           variant="destructive"
           className="h-7 px-2 text-xs"
           disabled={busy}
           onClick={async () => {
+            if (isViewOnly) return;
             await onDelete();
             setPending(null);
           }}
         >
           {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-        </Button>
+        </WriteButton>
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setPending(null)}>
           Cancel
         </Button>
@@ -2212,10 +2234,11 @@ function SalesTab({
     ) : (
       <button
         type="button"
-        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600"
+        className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:pointer-events-none"
         aria-label="Delete sale"
         title="Delete"
-        onClick={() => setPending(id)}
+        disabled={isViewOnly}
+        onClick={() => { if (isViewOnly) return; setPending(id); }}
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -2320,7 +2343,7 @@ function SalesTab({
   ];
 
   const submitButton = (pending: boolean, disabled: boolean) => (
-    <Button type="submit" disabled={disabled} className="h-10 w-full lg:w-auto">
+    <WriteButton type="submit" disabled={disabled} className="h-10 w-full lg:w-auto">
       {pending ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -2332,7 +2355,7 @@ function SalesTab({
           Sell
         </>
       )}
-    </Button>
+    </WriteButton>
   );
 
   const partySelect = (value: string, onChange: (v: string) => void) => (

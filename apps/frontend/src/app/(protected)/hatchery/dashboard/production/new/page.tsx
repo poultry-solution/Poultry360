@@ -16,6 +16,7 @@ import { useCreateHatcheryProduction } from "@/fetchers/hatchery/hatcheryProduct
 import { AccountFeatureGuard } from "@/components/features/AccountFeatureGuard";
 import { ACCOUNT_FEATURE_KEYS } from "@/fetchers/accountFeatureQueries";
 import { useI18n } from "@/i18n/useI18n";
+import { useIsViewOnly } from "@/common/store/store";
 
 export default function NewHatcheryProductionPage() {
   return (
@@ -31,6 +32,7 @@ export default function NewHatcheryProductionPage() {
 function NewHatcheryProductionContent() {
   const { t } = useI18n();
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const createProduction = useCreateHatcheryProduction();
   const [materialSearch, setMaterialSearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
@@ -79,6 +81,7 @@ function NewHatcheryProductionContent() {
       onMaterialSearch={setMaterialSearch}
       onProductSearch={setProductSearch}
       onSubmit={async (input) => {
+        if (isViewOnly) return;
         try {
           await createProduction.mutateAsync(input);
           toast.success(t("production.toast.saved"));

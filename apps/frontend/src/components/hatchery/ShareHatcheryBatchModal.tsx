@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Check, Copy, Link2, Loader2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
+import { useIsViewOnly } from "@/common/store/store";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { Modal, ModalContent, ModalFooter } from "@/common/components/ui/modal";
 import {
@@ -26,6 +28,7 @@ const DAY_OPTIONS: HatcheryShareLinkDays[] = [1, 7, 30];
 
 /** Share a parent batch report (no money) with a vet. Same flow as the farmer share. */
 export function ShareHatcheryBatchModal({ isOpen, onClose, batchId, batchCode }: ShareHatcheryBatchModalProps) {
+  const isViewOnly = useIsViewOnly();
   const [days, setDays] = useState<HatcheryShareLinkDays>(7);
   const [showNotes, setShowNotes] = useState(false);
   const [newLink, setNewLink] = useState<HatcheryShareLink | null>(null);
@@ -68,6 +71,7 @@ export function ShareHatcheryBatchModal({ isOpen, onClose, batchId, batchCode }:
   };
 
   const create = async () => {
+    if (isViewOnly) return;
     try {
       const link = await createLink.mutateAsync({ expiresInDays: days, showNotes });
       setNewLink(link);
@@ -77,6 +81,7 @@ export function ShareHatcheryBatchModal({ isOpen, onClose, batchId, batchCode }:
   };
 
   const revoke = async (link: HatcheryShareLink) => {
+    if (isViewOnly) return;
     try {
       await revokeLink.mutateAsync(link.id);
       if (newLink?.id === link.id) setNewLink(null);
@@ -154,14 +159,14 @@ export function ShareHatcheryBatchModal({ isOpen, onClose, batchId, batchCode }:
                   </span>
                 </span>
               </label>
-              <Button onClick={create} disabled={createLink.isPending}>
+              <WriteButton onClick={create} disabled={createLink.isPending}>
                 {createLink.isPending ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
                 ) : (
                   <Link2 className="mr-1.5 h-4 w-4" />
                 )}
                 Make link
-              </Button>
+              </WriteButton>
             </div>
           )}
 
@@ -189,7 +194,7 @@ export function ShareHatcheryBatchModal({ isOpen, onClose, batchId, batchCode }:
                           </>
                         )}
                       </div>
-                      <Button
+                      <WriteButton
                         size="sm"
                         variant="outline"
                         className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
@@ -197,7 +202,7 @@ export function ShareHatcheryBatchModal({ isOpen, onClose, batchId, batchCode }:
                         onClick={() => revoke(link)}
                       >
                         Turn off
-                      </Button>
+                      </WriteButton>
                     </div>
                     {shareButtons(link)}
                   </li>

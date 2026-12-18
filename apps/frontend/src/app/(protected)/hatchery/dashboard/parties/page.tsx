@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Plus, Users, ChevronRight, Loader2, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/common/components/ui/button";
+import { WriteButton } from "@/common/components/write-button";
 import { Input } from "@/common/components/ui/input";
+import { useIsViewOnly } from "@/common/store/store";
 import { DataTable, type Column } from "@/common/components/ui/data-table";
 import { DateDisplay } from "@/common/components/ui/date-display";
 import { DateInput } from "@/common/components/ui/date-input";
@@ -32,6 +34,7 @@ import { toNepalDayAd, getNepalTodayAd } from "@/common/lib/nepali-date";
 
 export default function HatcheryPartiesPage() {
   const router = useRouter();
+  const isViewOnly = useIsViewOnly();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
@@ -65,6 +68,7 @@ export default function HatcheryPartiesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!form.name.trim() || !form.phone.trim()) return;
     await createParty.mutateAsync({
       name: form.name.trim(),
@@ -116,7 +120,7 @@ export default function HatcheryPartiesPage() {
       label: "",
       render: (_, row) => (
         <div className="flex items-center justify-end gap-1">
-          <Button
+          <WriteButton
             variant="ghost"
             size="sm"
             onClick={() => setPaymentTarget(row)}
@@ -124,7 +128,7 @@ export default function HatcheryPartiesPage() {
             aria-label="Record payment"
           >
             <DollarSign className="h-4 w-4" />
-          </Button>
+          </WriteButton>
           <Button
             variant="ghost"
             size="sm"
@@ -151,9 +155,9 @@ export default function HatcheryPartiesPage() {
         </div>
         <div className="flex gap-2">
           <BusinessDownloadDialog title="parties" fileName="hatchery-parties" getData={downloadParties} hasDateFilter={false} />
-          <Button size="sm" onClick={() => setShowModal(true)}>
+          <WriteButton size="sm" onClick={() => setShowModal(true)}>
             <Plus className="h-4 w-4 mr-1" /> Add Party
-          </Button>
+          </WriteButton>
         </div>
       </div>
 
@@ -253,10 +257,10 @@ export default function HatcheryPartiesPage() {
               <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createParty.isPending}>
+              <WriteButton type="submit" disabled={createParty.isPending}>
                 {createParty.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
                 Create
-              </Button>
+              </WriteButton>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -287,6 +291,7 @@ function RecordPaymentModal({
   party: HatcheryParty;
   onClose: () => void;
 }) {
+  const isViewOnly = useIsViewOnly();
   const [form, setForm] = useState({ date: "", amount: "", note: "" });
   const [accountId, setAccountId] = useState("");
   const addPayment = useAddHatcheryPartyPayment(party.id);
@@ -310,6 +315,7 @@ function RecordPaymentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isViewOnly) return;
     if (!form.date || !form.amount) return;
     try {
       await addPayment.mutateAsync({
@@ -393,10 +399,10 @@ function RecordPaymentModal({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={addPayment.isPending}>
+            <WriteButton type="submit" disabled={addPayment.isPending}>
               {addPayment.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
               Save
-            </Button>
+            </WriteButton>
           </DialogFooter>
         </form>
       </DialogContent>
