@@ -6,6 +6,7 @@ const siteUrl = "https://www.poultry360.org";
 const publicPaths = [
   "/",
   "/about-us",
+  "/pricing",
   "/marketplace",
   "/blog",
   "/ne/blog",

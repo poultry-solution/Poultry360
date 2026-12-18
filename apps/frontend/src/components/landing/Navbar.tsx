@@ -68,6 +68,9 @@ export default function Navbar() {
               ))}
             </div>
           </div>
+          <Link href="/pricing" className="text-muted-foreground hover:text-foreground transition-colors">
+            Pricing
+          </Link>
           <Link href="/marketplace" className="text-muted-foreground hover:text-foreground transition-colors">
             {t("landing.navbar.marketplace")}
           </Link>
@@ -151,6 +154,13 @@ export default function Navbar() {
                 ))}
               </div>
             ) : null}
+            <Link
+              href="/pricing"
+              onClick={closeMobileMenu}
+              className="block py-2 text-muted-foreground hover:text-foreground transition-colors font-medium"
+            >
+              Pricing
+            </Link>
             <Link
               href="/marketplace"
               onClick={closeMobileMenu}
